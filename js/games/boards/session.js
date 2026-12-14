@@ -14,6 +14,7 @@ import { GAME_NAMES } from '../../../shared/protocol.js';
 import { RULESETS } from '../../../shared/rules/index.js';
 import { count as countDiscs } from '../../../shared/rules/othello.js';
 import { forbidden } from '../../../shared/rules/gomoku.js';
+import { areaScore, tryPlay } from '../../../shared/rules/go.js';
 import { LABEL } from '../../../shared/rules/xiangqi.js';
 import { PIECE_SET } from '../../../shared/rules/darkchess.js';
 import { createView, coord, SPECS } from './view.js';
@@ -23,12 +24,13 @@ const SIDE = {
   darkchess: { red: '紅方', black: '黑方' },
   gomoku: { black: '黑方', white: '白方' },
   othello: { black: '黑方', white: '白方' },
+  go: { black: '黑方', white: '白方' },
 };
 
 const REASONS = {
   checkmate: '將死', stalemate: '無子可動', general: '將帥被吃', eliminated: '棋子全滅', five: '五子連線',
   full: '棋盤下滿', 'no-move': '無可落子處', count: '終局數子', resign: '認輸', agreement: '雙方同意和棋',
-  timeout: '超過走棋時限', left: '對手離開', disconnect: '對手斷線逾時',
+  timeout: '超過走棋時限', score: '點目結果', left: '對手離開', disconnect: '對手斷線逾時',
 };
 
 export function mount(container, ctx) {
@@ -37,7 +39,8 @@ export function mount(container, ctx) {
   const scope = createScope();
   const [first, second] = rules.SEATS;
   const settings = online ? online.room.settings : options;
-  const needsConfirm = game === 'gomoku' && store.data.settings.confirmPlacement && matchMedia('(pointer: coarse)').matches;
+  const size = game === 'go' ? settings.size || 9 : undefined;
+  const needsConfirm = ['gomoku', 'go'].includes(game) && store.data.settings.confirmPlacement && matchMedia('(pointer: coarse)').matches;
 
   let state = null;
   let snapshots = [];
@@ -58,7 +61,7 @@ export function mount(container, ctx) {
   let offerModal = null;
   let shownOffer = '';
   // 手機上格子較密的棋盤可放大到可舒適點選的尺寸
-  const zoomable = ['xiangqi', 'gomoku'].includes(game) && matchMedia('(pointer: coarse)').matches;
+  const zoomable = (['xiangqi', 'gomoku'].includes(game) || size > 9) && matchMedia('(pointer: coarse)').matches;
   let zoomed = false;
 
   const statusEl = h('p', { class: 'status-line', role: 'status', 'aria-live': 'polite' });
@@ -82,7 +85,7 @@ export function mount(container, ctx) {
     const flip = game === 'xiangqi' && mode === 'online' && myColor === 'black';
     if (view && flip === viewFlip) return;
     viewFlip = flip;
-    view = createView(boardWrap, game, { onCell, flip });
+    view = createView(boardWrap, game, { onCell, flip, size });
   }
 
   // ───── 開局 ─────
@@ -103,7 +106,7 @@ export function mount(container, ctx) {
   }
 
   function resetClock() {
-    turnDeadline = settings.turnSeconds && !state?.winner ? Date.now() + settings.turnSeconds * 1000 : null;
+    turnDeadline = settings.turnSeconds && !state?.winner && state?.phase !== 'score' ? Date.now() + settings.turnSeconds * 1000 : null;
   }
 
   // ───── 狀態更新 ─────
@@ -115,6 +118,43 @@ export function mount(container, ctx) {
     else play('place');
     vibrate(12);
     if (game === 'othello' && next.passed && !next.winner) toast(`${SIDE[game][next.passed]}無棋可下，跳過回合`);
+  }
+
+  const scoring = () => game === 'go' && state?.phase === 'score' && !state.winner;
+
+  /** 點目操作：本機直接套用，連線交給伺服器 */
+  function scoreAction(action, data = {}) {
+    if (!scoring() || replayAt !== null) return;
+    if (mode === 'online') {
+      online.client.send('score', { action, rev: state.rev, ...data });
+      return;
+    }
+    let next = null;
+    if (action === 'toggle') next = rules.toggleDead(state, data.r, data.c);
+    else if (action === 'set') next = rules.setDead(state, data.dead);
+    else if (action === 'resume') next = rules.resume(state);
+    else next = rules.confirm(rules.confirm(state, first), second);
+    if (!next) return;
+    setState(next, 'score');
+    if (action === 'resume') {
+      resetClock();
+      maybeAi();
+    }
+  }
+
+  /** 在背景估計死子，結果仍可手動調整 */
+  function suggestDead(manual) {
+    if (!scoring()) return;
+    const rev = state.rev;
+    const helper = new Worker(new URL('../../ai/ai-worker.js', import.meta.url), { type: 'module' });
+    const stop = scope.add(() => helper.terminate());
+    helper.onmessage = ({ data }) => {
+      stop();
+      if (!scoring() || state.rev !== rev || !data.dead) return;
+      if (data.dead.length) scoreAction('set', { dead: data.dead });
+      else if (manual) toast('沒有明顯的死子');
+    };
+    helper.postMessage({ task: 'dead', game, state: { ...state, moves: undefined } });
   }
 
   function setState(next, change) {
@@ -131,12 +171,18 @@ export function mount(container, ctx) {
     }
     if (prev && change !== 'undo' && next.ply > prev.ply) soundFor(prev, next);
     render();
+    if (game === 'go' && next.phase === 'score' && prev?.phase === 'play') {
+      toast('雙方虛手，進入點目');
+      resetClock();
+      if (mode !== 'online') suggestDead();
+    }
     if (next.winner && !prev?.winner) finish();
   }
 
   function applyLocal(move) {
     const next = rules.apply(state, move);
     if (!next) return false;
+    if (game === 'go' && move.pass && next.phase === 'play') toast(`${SIDE[game][state.turn]}虛手`);
     setState(next, 'move');
     resetClock();
     maybeAi();
@@ -163,7 +209,7 @@ export function mount(container, ctx) {
   }
 
   function maybeAi() {
-    if (mode !== 'ai' || !state || state.winner || state.turn === myColor) return;
+    if (mode !== 'ai' || !state || state.winner || state.turn === myColor || state.phase === 'score') return;
     thinking = true;
     render();
     const id = ++aiSeq;
@@ -192,9 +238,20 @@ export function mount(container, ctx) {
 
   // ───── 點擊盤面 ─────
   function onCell(r, c) {
+    if (scoring()) {
+      scoreAction('toggle', { r, c });
+      return;
+    }
     if (!humanTurn()) return;
-    if (game === 'gomoku') {
+    if (game === 'gomoku' || game === 'go') {
       if (state.board[r][c]) return;
+      if (game === 'go') {
+        const { error } = tryPlay(state, r, c);
+        if (error) {
+          toast(error === 'ko' ? '打劫：不能立刻提回' : '禁著點：這手棋沒有氣');
+          return;
+        }
+      }
       if (state.rule === 'renju' && state.turn === 'black') {
         const why = forbidden(state.board.map((row) => row.slice()), r, c);
         if (why) {
@@ -236,6 +293,7 @@ export function mount(container, ctx) {
     const outcome = outcomeFor(state.winner);
     const durationMs = Date.now() - startedAt;
     const discs = game === 'othello' ? countDiscs(state.board) : null;
+    if (mode === 'online' && game === 'go') render();
     const score = discs ? discs[myColor || (state.winner === 'draw' ? first : state.winner)] : undefined;
     let saved = null;
     if (!recorded && state.ply > 0) {
@@ -257,6 +315,7 @@ export function mount(container, ctx) {
     const rows = [
       ['結果', `${state.winner === 'draw' ? '平手' : `${SIDE[game][state.winner]}勝`}（${REASONS[state.reason] || '對局結束'}）`],
       discs && ['子數', `黑 ${discs.black}｜白 ${discs.white}`],
+      state.score && ['點目', `黑 ${state.score.black}｜白 ${state.score.white}（含貼 ${state.komi}）`],
       ['手數', String(state.ply)],
       ['時間', formatDuration(durationMs)],
       mode === 'ai' && ['AI 難度', DIFF_NAMES[difficulty]],
@@ -354,6 +413,7 @@ export function mount(container, ctx) {
 
   function extraFor(color, shown) {
     if (game === 'othello') return `${countDiscs(shown.board)[color]} 子`;
+    if (game === 'go') return `提 ${shown.captures[color]} 子`;
     if (game === 'darkchess') {
       return `剩 ${PIECE_SET.length - shown.captured.filter((p) => p.color === color).length} 子`;
     }
@@ -383,6 +443,11 @@ export function mount(container, ctx) {
     if (replayAt !== null) return `回放中：第 ${shown.ply} 手（按「回到目前」繼續）`;
     if (shown.winner) return shown.winner === 'draw' ? `和局（${REASONS[shown.reason] || ''}）` : `${SIDE[game][shown.winner]}獲勝（${REASONS[shown.reason] || ''}）`;
     if (mode === 'online' && online.room.offer && online.room.offer.from === online.seat) return '等待對手回覆…';
+    if (game === 'go' && shown.phase === 'score') {
+      const { black, white } = areaScore(shown.board, shown.size, shown.komi, shown.dead);
+      const other = mode === 'online' && shown.agreed[myColor === first ? second : first] ? '・對手已確認' : '';
+      return `點目：黑 ${black}｜白 ${white}。點棋子可標記死子${other}`;
+    }
     const prefix = shown.check ? '將軍！' : '';
     if (thinking) return `${prefix}AI 思考中…`;
     const turn = mode === 'local' ? `輪到${SIDE[game][shown.turn]}` : shown.turn === myColor ? '輪到你了' : '等待對手';
@@ -399,10 +464,21 @@ export function mount(container, ctx) {
     if (needsConfirm && live) {
       items.push(button('確認落子', { variant: 'primary', disabled: !preview, onClick: () => preview && submit(preview), class: 'btn-confirm' }));
     }
-    const canUndo = game !== 'darkchess' && settings.allowUndo !== false && state.ply > 0
+    const canUndo = game !== 'darkchess' && !scoring() && settings.allowUndo !== false && state.ply > 0
       && (mode === 'online' ? live && online.room.status === 'playing' : true);
     if (canUndo) items.push(button('悔棋', { iconName: 'undo', onClick: undo, disabled: thinking && mode === 'ai' && state.ply < 1 }));
-    if (live && mode !== 'ai') items.push(button('提和', { iconName: 'draw', onClick: offerDraw }));
+    if (live && mode !== 'ai' && game !== 'go') items.push(button('提和', { iconName: 'draw', onClick: offerDraw }));
+    if (game === 'go' && live && !scoring()) {
+      items.push(button('虛手', { onClick: () => submit({ pass: true }), disabled: !humanTurn() }));
+    }
+    if (scoring() && replayAt === null) {
+      const done = mode === 'online' && state.agreed[myColor];
+      items.push(
+        button(done ? '等待對手確認' : '確認結果', { variant: 'primary', iconName: 'trophy', disabled: done, onClick: () => scoreAction('confirm') }),
+        button('自動判斷死子', { onClick: () => suggestDead(true) }),
+        button('繼續對局', { iconName: 'play', onClick: () => scoreAction('resume') }),
+      );
+    }
     if (live) items.push(button('認輸', { iconName: 'flag', onClick: resign }));
     if (mode !== 'online') items.push(button('重開', { iconName: 'restart', onClick: restart }));
     if (!live) items.push(button('顯示結果', { variant: 'primary', iconName: 'trophy', onClick: () => endInfo && showEnd(endInfo.outcome, endInfo.durationMs, endInfo.discs) }));
@@ -453,7 +529,7 @@ export function mount(container, ctx) {
           h('span', { class: `remain-list ${color}` }, left.map((t) => LABEL[color][t]).join(' '))));
       }
     } else {
-      const moves = game === 'xiangqi'
+      const moves = game === 'xiangqi' || game === 'go'
         ? shown.moves || []
         : snapshots.slice(1, (replayAt ?? snapshots.length - 1) + 1)
           .map((s) => (s.lastMove ? coord(s.lastMove.r, s.lastMove.c, SPECS[game].rows) : ''));
@@ -486,7 +562,9 @@ export function mount(container, ctx) {
         if (p?.type === 'K' && p.color === shown.turn) checkAt = { r, c };
       }));
     }
-    view.update(shown, { selected, targets, preview, previewColor: shown.turn, last, checkAt, animate: replayAt === null });
+    // 點目階段與終局顯示雙方地盤
+    const owner = game === 'go' && shown.phase === 'score' ? areaScore(shown.board, shown.size, shown.komi, shown.dead).owner : null;
+    view.update(owner ? { ...shown, owner } : shown, { selected, targets, preview, previewColor: shown.turn, last, checkAt, animate: replayAt === null });
     renderCards(shown);
     statusEl.textContent = statusText(shown);
     statusEl.classList.toggle('alert', !!shown.check && !shown.winner);

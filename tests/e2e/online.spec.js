@@ -99,6 +99,26 @@ test('黑白棋手機客人：快捷訊息、悔棋需同意、中途離開', as
   expect(errors).toEqual([]);
 });
 
+test('圍棋：雙方虛手、標記死子、兩邊確認才結束', async ({ browser }) => {
+  const errors = [];
+  const { host, guest } = await match(browser, 'go', errors);
+  await cell(host, 4, 4).click();
+  await expect(guest.locator('.status-line')).toHaveText('輪到你了');
+  await cell(guest, 2, 2).click();
+  await host.getByRole('button', { name: '虛手' }).click();
+  await guest.getByRole('button', { name: '虛手' }).click();
+  await expect(host.locator('.status-line')).toContainText('點目');
+  await cell(host, 2, 2).click();
+  await expect(guest.locator('.cell.dead')).toHaveCount(1);
+  await host.getByRole('button', { name: '確認結果' }).click();
+  await expect(host.getByRole('button', { name: '等待對手確認' })).toBeDisabled();
+  await expect(guest.locator('.status-line')).toContainText('對手已確認');
+  await guest.getByRole('button', { name: '確認結果' }).click();
+  await expect(host.getByRole('dialog')).toContainText('你獲勝了');
+  await expect(guest.getByRole('dialog')).toContainText('你落敗了');
+  expect(errors).toEqual([]);
+});
+
 test('俄羅斯方塊：雙方盤面同步、到頂結算、再戰', async ({ browser }) => {
   const errors = [];
   const { host, guest } = await match(browser, 'tetris', errors);

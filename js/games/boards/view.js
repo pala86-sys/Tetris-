@@ -1,10 +1,18 @@
 /** 四款棋類共用的格狀盤面：按鈕只建立一次，之後僅更新有變化的格子 */
 import { h, svg } from '../../components/dom.js';
 import { LABEL } from '../../../shared/rules/xiangqi.js';
+import { FILES as GO_FILES } from '../../../shared/rules/go.js';
 
 const COLOR = { red: '紅', black: '黑', white: '白' };
 const FILES = 'ABCDEFGHIJKLMNO';
-export const coord = (r, c, rows) => `${FILES[c]}${rows - r}`;
+export const coord = (r, c, rows, files = FILES) => `${files[c]}${rows - r}`;
+
+/** 圍棋星位 */
+function isStar(size, r, c) {
+  const edge = size === 9 ? 2 : 3;
+  const line = [edge, size - 1 - edge, ...(size === 19 ? [9] : [])];
+  return (line.includes(r) && line.includes(c)) || (r === (size - 1) / 2 && c === r);
+}
 
 export const SPECS = {
   xiangqi: {
@@ -37,6 +45,22 @@ export const SPECS = {
       };
     },
   },
+  go: {
+    rows: 9, cols: 9, files: GO_FILES,
+    cell(state, r, c) {
+      const color = state.board[r][c];
+      const i = r * state.size + c;
+      const dead = color && state.phase === 'score' && state.dead.includes(i);
+      const owner = state.owner?.[i];
+      const territory = owner && (!color || dead) ? `terr-${owner}` : '';
+      const name = color ? `${COLOR[color]}子` : '空';
+      return {
+        key: color || '',
+        classes: [color && 'has-stone', color, dead && 'dead', territory, isStar(state.size, r, c) && 'star'],
+        label: `${name}${dead ? '（死子）' : ''}${owner && !color ? `，${COLOR[owner]}方地` : ''}`,
+      };
+    },
+  },
   othello: {
     rows: 8, cols: 8,
     cell(state, r, c) {
@@ -58,8 +82,8 @@ function xiangqiLines() {
   return svg(`<svg viewBox="0 0 90 100" preserveAspectRatio="none" aria-hidden="true"><path d="${lines.join('')}" fill="none" vector-effect="non-scaling-stroke"/><text x="25" y="52" text-anchor="middle">楚河</text><text x="65" y="52" text-anchor="middle">漢界</text></svg>`, 'board-lines');
 }
 
-export function createView(container, game, { onCell, flip = false }) {
-  const spec = SPECS[game];
+export function createView(container, game, { onCell, flip = false, size }) {
+  const spec = size ? { ...SPECS[game], rows: size, cols: size } : SPECS[game];
   const { rows, cols } = spec;
   const board = h('div', {
     class: `board board-${game}`,
@@ -139,7 +163,7 @@ export function createView(container, game, { onCell, flip = false }) {
             lastCells.has(key) && '最後一步',
             ui.selected?.r === r && ui.selected?.c === c && '已選取',
           ].filter(Boolean).join('，');
-          slot.el.setAttribute('aria-label', `${coord(r, c, rows)} ${info.label}${extra ? `，${extra}` : ''}`);
+          slot.el.setAttribute('aria-label', `${coord(r, c, rows, spec.files)} ${info.label}${extra ? `，${extra}` : ''}`);
         }
       }
     },

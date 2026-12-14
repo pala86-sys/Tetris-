@@ -93,6 +93,7 @@ export function roomPage(view, { code, params }) {
     const s = room.settings;
     const settings = [
       s.rule && RULE_NAMES[s.rule],
+      s.size && `${s.size} 路`,
       s.turnSeconds !== undefined && (s.turnSeconds ? `每步 ${s.turnSeconds} 秒` : '不限時'),
       s.allowUndo !== undefined && (s.allowUndo ? '可悔棋' : '不可悔棋'),
     ].filter(Boolean);
@@ -214,6 +215,7 @@ export function roomPage(view, { code, params }) {
       client.create(wanted.id, {
         turnSeconds: Number(params.get('turn')) || 0,
         rule: params.get('rule') || undefined,
+        size: Number(params.get('size')) || undefined,
         allowUndo: params.get('undo') !== '0',
       }, profile);
     } else client.join(code, wanted?.id || 'tetris', profile);

@@ -26,6 +26,11 @@ export const GAMES = [
     load: () => import('../games/boards/session.js'),
   },
   {
+    id: 'go', name: '圍棋', desc: '圍地爭勝，方寸之間的大局觀',
+    modes: ['ai', 'local', 'online'], difficulties: ['easy', 'normal', 'hard'], rulesVersion: 1,
+    load: () => import('../games/boards/session.js'),
+  },
+  {
     id: 'minesweeper', name: '踩地雷', desc: '推理數字，安全排除所有地雷',
     modes: ['solo'], difficulties: ['easy', 'medium', 'hard', 'custom', 'daily'], rulesVersion: 2,
     load: () => import('../games/minesweeper/index.js'),
@@ -65,6 +70,13 @@ export const RULES_TEXT = {
     s('目標', '終局時棋子較多者勝。黑方先行。'),
     s('落子', '必須能夾住對手棋子（八個方向），被夾住的棋子翻成己方顏色。'),
     s('跳過與結束', '無合法步時自動跳過；雙方皆無步可走即結束，不論棋盤是否下滿。'),
+  ],
+  go: [
+    s('目標', '以棋子圍住空點，終局時地盤加活子較多者勝。黑方先行。'),
+    s('落子與提子', '棋子下在交叉點；一塊棋的氣（相鄰空點）全被堵住就被提走。', '不能下出沒有氣的棋（能提掉對方時除外）。'),
+    s('打劫', '不可讓盤面回到出現過的樣子，提劫後須先在別處下一手。'),
+    s('虛手與點目', '沒有好點可下時按「虛手」，雙方連續虛手後進入點目。', '點棋子可標記死子，雙方確認後計算勝負；對死活有爭議可選「繼續對局」下到提掉為止。'),
+    s('本站計分', '中國數子法（活子加圍住的空點），白方貼 7.5 目。提供 9、13、19 路；AI 支援 9 與 13 路。'),
   ],
   minesweeper: [
     s('目標', '翻開所有沒有地雷的格子。數字表示周圍八格的地雷數。'),

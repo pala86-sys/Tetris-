@@ -105,6 +105,31 @@
 .cell.preview-black .token { background: #111827; }
 .cell.preview-white .token { background: #fff; }
 
+/* 圍棋：格線同五子棋 */
+.board-go { --cell-max: 56px; background: linear-gradient(135deg, #e3bd77, #c9994f); border-radius: var(--radius-s); }
+.board-go .cell {
+  background-image: linear-gradient(#5b3b12, #5b3b12), linear-gradient(#5b3b12, #5b3b12);
+  background-size: 100% 1px, 1px 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.board-go .board-row:first-child .cell { background-size: 100% 1px, 1px 50%; background-position: center, center bottom; }
+.board-go .board-row:last-child .cell { background-size: 100% 1px, 1px 50%; background-position: center, center top; }
+.board-go .cell:first-child { background-size: 50% 1px, 1px 100%; background-position: right center, center; }
+.board-go .cell:last-child { background-size: 50% 1px, 1px 100%; background-position: left center, center; }
+.board-go .board-row:first-child .cell:first-child { background-size: 50% 1px, 1px 50%; background-position: right center, center bottom; }
+.board-go .board-row:first-child .cell:last-child { background-size: 50% 1px, 1px 50%; background-position: left center, center bottom; }
+.board-go .board-row:last-child .cell:first-child { background-size: 50% 1px, 1px 50%; background-position: right center, center top; }
+.board-go .board-row:last-child .cell:last-child { background-size: 50% 1px, 1px 50%; background-position: left center, center top; }
+.board-go .token { width: 94%; }
+.board-go .cell.star::before { content: ""; position: absolute; width: max(5px, 16%); aspect-ratio: 1; border-radius: 50%; background: #5b3b12; }
+.board-go .has-stone.star::before { display: none; }
+.board-go .cell.last::before { content: ""; position: absolute; display: block; inset: auto; z-index: 2; width: 28%; aspect-ratio: 1; border: 0; border-radius: 50%; background: #ef4444; }
+.board-go .cell.dead .token { opacity: 0.4; }
+.board-go .cell.terr-black::after, .board-go .cell.terr-white::after { content: ""; position: absolute; z-index: 2; width: 34%; aspect-ratio: 1; border: 1px solid #5b3b12; }
+.board-go .cell.terr-black::after { background: #111827; }
+.board-go .cell.terr-white::after { background: #fff; }
+
 /* 黑白棋 */
 .board-othello { --cell-max: 68px; gap: 2px; padding: 4px; background: #05382a; border-radius: var(--radius-s); }
 .board-othello .board-row { gap: 2px; }

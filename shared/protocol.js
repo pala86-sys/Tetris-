@@ -12,6 +12,7 @@ export const GAME_NAMES = {
   darkchess: '暗棋',
   gomoku: '五子棋',
   othello: '黑白棋',
+  go: '圍棋',
 };
 
 export const QUICK_MESSAGES = ['你好！', '準備好了！', '好厲害！', '精彩的一局！', '再來一場！', '謝謝指教！'];
@@ -46,7 +47,8 @@ export function sanitizeSettings(game, settings) {
   const out = {};
   if (game !== 'tetris') out.turnSeconds = [0, 30, 60, 120].includes(s.turnSeconds) ? s.turnSeconds : 0;
   if (game === 'gomoku') out.rule = ['free', 'standard', 'renju'].includes(s.rule) ? s.rule : 'free';
-  if (['xiangqi', 'gomoku', 'othello'].includes(game)) out.allowUndo = s.allowUndo !== false;
+  if (game === 'go') out.size = [9, 13, 19].includes(s.size) ? s.size : 9;
+  if (['xiangqi', 'gomoku', 'othello', 'go'].includes(game)) out.allowUndo = s.allowUndo !== false;
   return out;
 }
 

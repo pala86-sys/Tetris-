@@ -195,7 +195,7 @@ export class Room {
   resetClock() {
     const d = this.data;
     d.turnLeft = null;
-    d.turnDeadline = d.settings.turnSeconds && !d.state?.winner ? this.now() + d.settings.turnSeconds * 1000 : null;
+    d.turnDeadline = d.settings.turnSeconds && !d.state?.winner && d.state?.phase !== 'score' ? this.now() + d.settings.turnSeconds * 1000 : null;
   }
 
   finish(winner, reason, change = 'end') {
@@ -256,6 +256,33 @@ export class Room {
         return this.stateUpdates('move');
       }
 
+      // 圍棋點目：雙方都可標記死子；確認時需帶目前版本，避免確認到沒看過的結果
+      case 'score': {
+        if (d.game !== 'go' || d.status !== 'playing' || d.state.phase !== 'score') return reply('bad-state', '目前不在點目階段');
+        const sync = [{ to: seat, msg: this.stateMessage(seat, 'sync') }];
+        if (payload.rev !== d.state.rev) return sync;
+        const actions = {
+          toggle: () => this.rules.toggleDead(d.state, payload.r, payload.c),
+          set: () => this.rules.setDead(d.state, payload.dead),
+          confirm: () => this.rules.confirm(d.state, this.seatColor(seat)),
+          resume: () => this.rules.resume(d.state),
+        };
+        const next = Object.hasOwn(actions, payload.action) ? actions[payload.action]() : null;
+        if (!next) return [{ to: seat, msg: error('bad-message', '無效的點目操作') }, ...sync];
+        d.state = next;
+        d.offer = null;
+        if (payload.action === 'resume') {
+          d.history = [];
+          this.resetClock();
+        }
+        this.touch();
+        if (next.winner) {
+          d.status = 'ended';
+          return [...this.roomUpdates(), ...this.stateUpdates('end')];
+        }
+        return this.stateUpdates('score');
+      }
+
       case 'resign':
         if (d.status !== 'playing') return reply('bad-state', '目前無法認輸');
         return this.finish(peer, 'resign');
@@ -267,7 +294,7 @@ export class Room {
           if (d.status !== 'ended') return reply('bad-offer', '對局尚未結束');
           if (d.offer?.kind === 'rematch' && d.offer.from === peer) return this.startGame();
         } else {
-          if (d.status !== 'playing' || d.game === 'tetris') return reply('bad-offer', '目前無法提出要求');
+          if (d.status !== 'playing' || d.game === 'tetris' || d.state.phase === 'score') return reply('bad-offer', '目前無法提出要求');
           if (kind === 'undo' && (!d.settings.allowUndo || !d.history.some((s) => s.turn === this.seatColor(seat)))) {
             return reply('bad-offer', '目前不能悔棋');
           }

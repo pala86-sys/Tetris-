@@ -15,7 +15,7 @@ export function playPage(view, { id, params }) {
   const asked = params.get('difficulty');
   const difficulty = game.difficulties.includes(asked) ? asked : id === 'minesweeper' ? 'easy' : 'normal';
   const options = {
-    ...sanitizeSettings(id, { turnSeconds: Number(params.get('turn')), rule: params.get('rule'), allowUndo: params.get('undo') !== '0' }),
+    ...sanitizeSettings(id, { size: mode === 'ai' ? Math.min(13, Number(params.get('size'))) : Number(params.get('size')), turnSeconds: Number(params.get('turn')), rule: params.get('rule'), allowUndo: params.get('undo') !== '0' }),
     variant: ['marathon', 'sprint', 'timed'].includes(params.get('variant')) ? params.get('variant') : 'marathon',
     rows: Number(params.get('rows')), cols: Number(params.get('cols')), mines: Number(params.get('mines')),
   };

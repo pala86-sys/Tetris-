@@ -14,7 +14,7 @@ const records = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('g
 
 test('大廳分類、收藏與最近遊玩', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.game-card')).toHaveCount(6);
+  await expect(page.locator('.game-card')).toHaveCount(7);
   await page.getByRole('radio', { name: '單人挑戰' }).click();
   await expect(page.locator('.game-card')).toHaveCount(2);
   await page.getByRole('radio', { name: '我的收藏' }).click();
@@ -57,6 +57,33 @@ test('五子棋同機下到五連', async ({ page }) => {
   await expect(page.locator('.has-stone')).toHaveCount(0);
 });
 
+test('圍棋同機：提子、虛手、點目、確認勝負', async ({ page }) => {
+  await page.goto('/#/play/go?mode=local&size=9');
+  await expect(page.locator('.cell')).toHaveCount(81);
+  // 黑圍住 (0,0) 的白子並提掉
+  await cell(page, 0, 1).click();
+  await cell(page, 0, 0).click();
+  await cell(page, 1, 0).click();
+  await expect(page.locator('.has-stone')).toHaveCount(2);
+  await expect(page.locator('.player-card').first()).toContainText('提 1 子');
+  await page.getByRole('button', { name: '虛手' }).click();
+  await page.getByRole('button', { name: '虛手' }).click();
+  await expect(page.locator('.status-line')).toContainText('點目');
+  await page.getByRole('button', { name: '繼續對局' }).click();
+  await page.getByRole('button', { name: '虛手' }).click();
+  await page.getByRole('button', { name: '虛手' }).click();
+  await page.getByRole('button', { name: '確認結果' }).click();
+  await expect(page.getByRole('dialog')).toContainText('黑方勝');
+});
+
+test('圍棋 AI 回應；19 路只限同機與連線', async ({ page }) => {
+  await page.goto('/#/play/go?mode=ai&difficulty=easy&size=19');
+  await expect(page.locator('.cell')).toHaveCount(169);
+  await cell(page, 3, 3).click();
+  await expect(page.locator('.status-line')).toContainText('輪到你了', { timeout: 20_000 });
+  await expect(page.locator('.has-stone')).toHaveCount(2);
+});
+
 for (const game of ['xiangqi', 'darkchess', 'gomoku', 'othello']) {
   test(`${game}：AI 會回應玩家的走步`, async ({ page }) => {
     await page.goto(`/#/play/${game}?mode=ai&difficulty=normal`);
@@ -90,7 +117,7 @@ test('俄羅斯方塊：暫停時不下落，離開後停止', async ({ page }) 
   await page.keyboard.press('p');
   await expect(page.getByRole('dialog')).toContainText('已暫停');
   await page.getByRole('dialog').getByRole('button', { name: '返回大廳' }).click();
-  await expect(page.locator('.game-card')).toHaveCount(6);
+  await expect(page.locator('.game-card')).toHaveCount(7);
   await page.keyboard.press('Space');
 });
 
@@ -131,5 +158,5 @@ test('設定保存：主題、暱稱', async ({ page }) => {
 test('無效邀請連結回到大廳並提示', async ({ page }) => {
   await page.goto('/?game=tetris&room=<script>');
   await expect(page.getByText('邀請連結無效')).toBeVisible();
-  await expect(page.locator('.game-card')).toHaveCount(6);
+  await expect(page.locator('.game-card')).toHaveCount(7);
 });

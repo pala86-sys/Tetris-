@@ -9,8 +9,8 @@ import { setHeader, navigate, showRules } from '../app.js';
 
 const memory = {};
 
-const BOARD_GAMES = ['xiangqi', 'darkchess', 'gomoku', 'othello'];
-const UNDO_GAMES = ['xiangqi', 'gomoku', 'othello'];
+const BOARD_GAMES = ['xiangqi', 'darkchess', 'gomoku', 'othello', 'go'];
+const UNDO_GAMES = ['xiangqi', 'gomoku', 'othello', 'go'];
 const RULE_HINTS = { free: '五子以上皆勝', standard: '恰好五子才勝', renju: '黑方禁長連、雙四、雙活三' };
 
 export function modesPage(view, { id }) {
@@ -18,19 +18,23 @@ export function modesPage(view, { id }) {
   setHeader({ title: game.name, back: '#/', help: id });
   const opts = (memory[id] ??= {
     variant: 'marathon', difficulty: id === 'minesweeper' ? 'easy' : 'normal',
-    rule: 'free', turnSeconds: 0, allowUndo: true, rows: 12, cols: 12, mines: 20,
+    rule: 'free', size: 9, aiSize: 9, turnSeconds: 0, allowUndo: true, rows: 12, cols: 12, mines: 20,
   });
 
   const query = (mode, extra = {}) => {
     const params = new URLSearchParams({ mode, ...extra });
     if (id === 'gomoku') params.set('rule', opts.rule);
+    if (id === 'go') params.set('size', mode === 'ai' ? opts.aiSize : opts.size);
     if (BOARD_GAMES.includes(id)) params.set('turn', opts.turnSeconds);
     if (UNDO_GAMES.includes(id)) params.set('undo', opts.allowUndo ? '1' : '0');
     return params.toString();
   };
 
-  const boardOptions = () => [
+  const sizeField = (key, sizes) => field('棋盤', segmented('棋盤大小', sizes.map((n) => [n, `${n} 路`]), opts[key], (v) => { opts[key] = v; }));
+
+  const boardOptions = (mode) => [
     id === 'gomoku' && ruleField(),
+    id === 'go' && (mode === 'ai' ? sizeField('aiSize', [9, 13]) : sizeField('size', [9, 13, 19])),
     BOARD_GAMES.includes(id) && field('每步限時', segmented('每步限時', [[0, '不限'], [30, '30 秒'], [60, '60 秒'], [120, '120 秒']], opts.turnSeconds, (v) => { opts.turnSeconds = v; })),
     UNDO_GAMES.includes(id) && toggle('允許悔棋', opts.allowUndo, (v) => { opts.allowUndo = v; }),
   ];
@@ -85,7 +89,8 @@ export function modesPage(view, { id }) {
   function aiCard() {
     return card('chart', '對戰 AI', '難度越高，AI 想得越深',
       field('難度', segmented('AI 難度', game.difficulties.map((d) => [d, DIFF_NAMES[d]]), opts.difficulty, (v) => { opts.difficulty = v; })),
-      boardOptions(),
+      boardOptions('ai'),
+      id === 'go' && h('p', { class: 'muted' }, 'AI 棋力約初學到入門，13 路較弱。'),
       start('挑戰 AI', 'ai', () => ({ difficulty: opts.difficulty })));
   }
 

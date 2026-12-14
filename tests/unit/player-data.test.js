@@ -50,8 +50,8 @@ test('成就只解鎖一次', () => {
   assert.equal(ACHIEVEMENTS.length, 10);
 });
 
-test('每日挑戰同一天固定且涵蓋六款', () => {
+test('每日挑戰同一天固定且涵蓋七款', () => {
   const a = dailyChallenges('2026-12-14').map((c) => c.text);
   assert.deepEqual(a, dailyChallenges('2026-12-14').map((c) => c.text));
-  assert.equal(a.length, 6);
+  assert.equal(a.length, 7);
 });
