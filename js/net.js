@@ -1,4 +1,4 @@
-/** 自動判斷 WebSocket 位址（本機 / Render 正式環境） */
+/** 自動判斷 WebSocket 位址（本機 / Cloudflare 正式環境） */
 export function getWsUrl(override = '') {
   const custom = override?.trim();
   if (custom) return custom;
@@ -6,7 +6,7 @@ export function getWsUrl(override = '') {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const { hostname, host, port, protocol } = location;
 
-  // Cloudflare / Render / HTTPS：網頁與 WebSocket 同一個 host
+  // Cloudflare / HTTPS：網頁與 WebSocket 同一個 host
   if (protocol === 'https:' || !port || port === '80' || port === '443') {
     return `${proto}//${host}`;
   }
