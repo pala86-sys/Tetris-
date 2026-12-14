@@ -31,6 +31,11 @@ export const GAMES = [
     load: () => import('../games/boards/session.js'),
   },
   {
+    id: 'snake', name: '貪食蛇', desc: '吃果實愈長愈快，別撞到自己',
+    modes: ['solo', 'ai', 'local', 'online'], difficulties: ['easy', 'normal', 'hard'], rulesVersion: 1,
+    load: () => import('../games/snake/index.js'),
+  },
+  {
     id: 'minesweeper', name: '踩地雷', desc: '推理數字，安全排除所有地雷',
     modes: ['solo'], difficulties: ['easy', 'medium', 'hard', 'custom', 'daily'], rulesVersion: 2,
     load: () => import('../games/minesweeper/index.js'),
@@ -77,6 +82,12 @@ export const RULES_TEXT = {
     s('打劫', '不可讓盤面回到出現過的樣子，提劫後須先在別處下一手。'),
     s('虛手與點目', '沒有好點可下時按「虛手」，雙方連續虛手後進入點目。', '點棋子可標記死子，雙方確認後計算勝負；對死活有爭議可選「繼續對局」下到提掉為止。'),
     s('本站計分', '中國數子法（活子加圍住的空點），白方貼 7.5 目。提供 9、13、19 路；AI 支援 9 與 13 路。'),
+  ],
+  snake: [
+    s('目標', '操控蛇吃果實，每吃一顆身體加長；撞到牆、障礙或任何蛇身即結束。'),
+    s('單人玩法', '經典：撞牆即結束。', '穿牆：從另一側出現。', '障礙：場上有固定短牆。', '每吃 5 顆加快一些。'),
+    s('對戰', '先吃到 15 顆者勝，撞到即落敗；同時撞到為和局。', 'AI 與同機雙人共用一個盤面；好友連線各自一個盤面即時比賽。'),
+    s('操作', '方向鍵或 W A S D、畫面方向鈕，或在盤面上滑動。不能直接回頭。同機雙人時玩家 2 用 W A S D。'),
   ],
   minesweeper: [
     s('目標', '翻開所有沒有地雷的格子。數字表示周圍八格的地雷數。'),

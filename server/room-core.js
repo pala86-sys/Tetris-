@@ -5,7 +5,7 @@
  */
 import { RULESETS } from '../shared/rules/index.js';
 import {
-  GAME_NAMES, PROTOCOL_VERSION, QUICK_MESSAGES, RECONNECT_GRACE_MS, ROOM_IDLE_MS,
+  GAME_NAMES, PROTOCOL_VERSION, QUICK_MESSAGES, RECONNECT_GRACE_MS, ROOM_IDLE_MS, REALTIME_GAMES,
   sanitizeAvatar, sanitizeName, sanitizeSettings,
 } from '../shared/protocol.js';
 
@@ -13,6 +13,8 @@ const OFFERS = ['draw', 'undo', 'rematch'];
 const HISTORY_LIMIT = 6;
 const TETRIS_BOARD = /^[.IOTSZJLG]{220}$/;
 const PIECES = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];
+const SNAKE_CELLS = 17 * 17;
+const DIRECTIONS = ['up', 'down', 'left', 'right'];
 
 const error = (code, message, extra = {}) => ({ type: 'error', code, message, ...extra });
 const int = (v, min, max) => (Number.isInteger(v) && v >= min && v <= max ? v : null);
@@ -32,6 +34,12 @@ function cleanTetrisState(p) {
     score: int(p.score, 0, 1e9) ?? 0,
     lines: int(p.lines, 0, 1e6) ?? 0,
   };
+}
+
+function cleanSnakeState(p) {
+  const cell = (v) => int(v, 0, SNAKE_CELLS - 1) !== null;
+  if (!Array.isArray(p.body) || !p.body.length || p.body.length > SNAKE_CELLS || !p.body.every(cell) || !DIRECTIONS.includes(p.dir)) return null;
+  return { kind: 'state', body: p.body, dir: p.dir, food: cell(p.food) ? p.food : -1, score: int(p.score, 0, SNAKE_CELLS) ?? 0, alive: p.alive !== false };
 }
 
 export class Room {
@@ -153,7 +161,7 @@ export class Room {
         d.turnLeft = null;
       }
       this.touch();
-      const restart = d.game === 'tetris' && d.status === 'playing'
+      const restart = REALTIME_GAMES.includes(d.game) && d.status === 'playing'
         ? [{ to: seat, msg: { type: 'start', gameNo: d.gameNo, seed: d.seed, startsIn: 0, resumed: true } }]
         : [];
       return { seat, out: [this.welcome(seat), ...this.roomUpdates(), ...restart, ...this.stateUpdates('sync')] };
@@ -183,7 +191,7 @@ export class Room {
     d.history = [];
     d.players.forEach((p) => { p.ready = false; });
     this.touch();
-    if (d.game === 'tetris') {
+    if (REALTIME_GAMES.includes(d.game)) {
       d.seed = Math.floor(this.random() * 2 ** 31);
       return [...this.roomUpdates(), { to: 'all', msg: { type: 'start', gameNo: d.gameNo, seed: d.seed, startsIn: 3000 } }];
     }
@@ -205,7 +213,7 @@ export class Room {
     d.turnDeadline = null;
     d.turnLeft = null;
     this.touch();
-    if (d.game === 'tetris') {
+    if (REALTIME_GAMES.includes(d.game)) {
       return [...this.roomUpdates(), { to: 'all', msg: { type: 'result', winnerSeat: winner, reason } }];
     }
     d.state = { ...d.state, winner: winner === 'draw' ? 'draw' : this.seatColor(winner), reason };
@@ -238,7 +246,7 @@ export class Room {
       }
 
       case 'move': {
-        if (d.status !== 'playing' || d.game === 'tetris') return reply('bad-state', '目前無法走棋');
+        if (d.status !== 'playing' || REALTIME_GAMES.includes(d.game)) return reply('bad-state', '目前無法走棋');
         if (d.state.turn !== this.seatColor(seat)) return reply('not-your-turn', '還沒輪到你');
         // ply 不符代表重複或過期的操作：不執行，回送目前局面
         if (payload.ply !== d.state.ply) return [{ to: seat, msg: this.stateMessage(seat, 'sync') }];
@@ -294,7 +302,7 @@ export class Room {
           if (d.status !== 'ended') return reply('bad-offer', '對局尚未結束');
           if (d.offer?.kind === 'rematch' && d.offer.from === peer) return this.startGame();
         } else {
-          if (d.status !== 'playing' || d.game === 'tetris' || d.state.phase === 'score') return reply('bad-offer', '目前無法提出要求');
+          if (d.status !== 'playing' || REALTIME_GAMES.includes(d.game) || d.state.phase === 'score') return reply('bad-offer', '目前無法提出要求');
           if (kind === 'undo' && (!d.settings.allowUndo || !d.history.some((s) => s.turn === this.seatColor(seat)))) {
             return reply('bad-offer', '目前不能悔棋');
           }
@@ -350,6 +358,18 @@ export class Room {
           return lines ? [{ to: peer, msg: { type: 'tetris', from: seat, payload: { kind: 'attack', lines } } }] : [];
         }
         if (payload.kind === 'over') return this.finish(peer, 'topout');
+        return reply('bad-message', '未知的訊息類型');
+      }
+
+      case 'snake': {
+        if (d.game !== 'snake' || d.status !== 'playing') return [];
+        if (payload.kind === 'state') {
+          const clean = cleanSnakeState(payload);
+          return clean ? [{ to: peer, msg: { type: 'snake', from: seat, payload: clean } }] : reply('bad-message', '無效的盤面');
+        }
+        // 先回報者成立：撞到判對手勝，吃滿目標判自己勝
+        if (payload.kind === 'over') return this.finish(peer, 'crash');
+        if (payload.kind === 'win') return this.finish(seat, 'target');
         return reply('bad-message', '未知的訊息類型');
       }
 

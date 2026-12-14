@@ -6,7 +6,7 @@ import { getGame } from '../core/registry.js';
 import { store } from '../core/storage.js';
 import { play, vibrate } from '../core/audio.js';
 import { RoomClient } from '../multiplayer/client.js';
-import { GAME_NAMES, QUICK_MESSAGES, isRoomCode } from '../../shared/protocol.js';
+import { GAME_NAMES, QUICK_MESSAGES, REALTIME_GAMES, isRoomCode } from '../../shared/protocol.js';
 import { setHeader, navigate } from '../app.js';
 
 const RULE_NAMES = { free: '自由規則', standard: '標準五連', renju: '禁手規則' };
@@ -94,6 +94,7 @@ export function roomPage(view, { code, params }) {
     const settings = [
       s.rule && RULE_NAMES[s.rule],
       s.size && `${s.size} 路`,
+      s.speed && `速度${{ easy: '慢', normal: '中', hard: '快' }[s.speed]}`,
       s.turnSeconds !== undefined && (s.turnSeconds ? `每步 ${s.turnSeconds} 秒` : '不限時'),
       s.allowUndo !== undefined && (s.allowUndo ? '可悔棋' : '不可悔棋'),
     ].filter(Boolean);
@@ -133,7 +134,7 @@ export function roomPage(view, { code, params }) {
 
   function game(room) {
     if (instance) return;
-    if (room.status === 'ended' && room.game === 'tetris' && !client.lastStart) {
+    if (room.status === 'ended' && REALTIME_GAMES.includes(room.game) && !client.lastStart) {
       stage.replaceChildren(emptyState('這一局已經結束', '回到房間即可再開一局',
         button('返回房間', { variant: 'primary', onClick: () => client.send('tolobby') })));
       return;
@@ -216,6 +217,7 @@ export function roomPage(view, { code, params }) {
         turnSeconds: Number(params.get('turn')) || 0,
         rule: params.get('rule') || undefined,
         size: Number(params.get('size')) || undefined,
+        speed: params.get('speed') || undefined,
         allowUndo: params.get('undo') !== '0',
       }, profile);
     } else client.join(code, wanted?.id || 'tetris', profile);
@@ -224,10 +226,10 @@ export function roomPage(view, { code, params }) {
   quick.append(...QUICK_MESSAGES.map((text, id) => button(text, { variant: 'ghost', onClick: () => client.send('quick', { id }) })));
 
   // 先載入遊戲模組再連線，確保不會漏掉開局訊息
-  Promise.all([getGame('tetris').load(), getGame('xiangqi').load()]).then(([tetris, boards]) => {
+  Promise.all(['tetris', 'snake', 'xiangqi'].map((id) => getGame(id).load())).then(([tetris, snake, boards]) => {
     if (disposed) return;
     module = {
-      mount: (host, ctx) => (ctx.game === 'tetris' ? tetris : boards).mount(host, ctx),
+      mount: (host, ctx) => (({ tetris, snake })[ctx.game] || boards).mount(host, ctx),
     };
     connect();
   }).catch((error) => {

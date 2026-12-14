@@ -179,6 +179,33 @@
   .tetris-next { object-fit: cover; object-position: top; }
 }
 
+/* 貪食蛇 */
+.snake { display: flex; flex-direction: column; align-items: center; gap: var(--s2); width: 100%; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.snake .tetris-stats { gap: var(--s4); margin: 0; }
+.snake-dot { display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.3em; border-radius: 50%; }
+.snake-dot.p0 { background: #22c55e; }
+.snake-dot.p1 { background: #38bdf8; }
+.snake-status { margin: 0; font-size: 0.85rem; text-align: center; }
+.snake-fields { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: var(--s2); width: 100%; }
+.snake-box { position: relative; width: min(100%, max(240px, 100dvh - 420px), 480px); }
+.snake-canvas { display: block; width: 100%; aspect-ratio: 1; border: 2px solid var(--line); border-radius: var(--radius-s); touch-action: none; }
+.snake-rival { display: grid; justify-items: center; width: 120px; font-size: 0.75rem; }
+.snake-pads { display: flex; justify-content: center; gap: var(--s4); width: 100%; }
+.snake-pad { flex: 1; max-width: 230px; text-align: center; }
+.snake-pad p { margin: 0 0 var(--s1); font-size: 0.8rem; }
+.snake-keys { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-areas: ". up ." "left down right"; gap: var(--s1); }
+.snake-keys .pad-btn { min-height: 48px; }
+.snake-up { grid-area: up; }
+.snake-up .icon { transform: rotate(90deg); }
+.snake-left { grid-area: left; }
+.snake-down { grid-area: down; }
+.snake-right { grid-area: right; }
+.snake-online .snake-box { width: min(100%, max(220px, 100dvh - 540px), 480px); }
+@media (pointer: fine) and (min-width: 900px) {
+  .snake-pads { display: none; }
+  .snake-box, .snake-online .snake-box { width: min(100%, max(240px, 100dvh - 280px), 560px); }
+}
+
 .tetris-pads { display: flex; justify-content: center; gap: var(--s4); width: 100%; }
 .tetris-pads.desktop { display: none; }
 .tetris-pad { flex: 1; max-width: 420px; text-align: center; }

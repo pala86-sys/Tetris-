@@ -119,6 +119,22 @@ test('圍棋：雙方虛手、標記死子、兩邊確認才結束', async ({ br
   expect(errors).toEqual([]);
 });
 
+test('貪食蛇：雙方盤面同步、撞牆結算、再戰', async ({ browser }) => {
+  const errors = [];
+  const { host, guest } = await match(browser, 'snake', errors);
+  await expect(guest.locator('.snake-rival canvas')).toBeVisible();
+  await expect(host.locator('.snake-box .tetris-countdown')).not.toHaveText('');
+  // 房主往上撞牆（9 格），客人直走較晚撞牆（12 格）
+  await host.keyboard.press('ArrowUp');
+  await expect(host.getByRole('dialog')).toContainText('你落敗了', { timeout: 15_000 });
+  await expect(guest.getByRole('dialog')).toContainText('你獲勝了');
+  await guest.getByRole('dialog').getByRole('button', { name: '再戰一局' }).click();
+  await host.getByRole('dialog').getByRole('button', { name: '再戰一局' }).click();
+  await expect(host.getByRole('dialog')).toHaveCount(0);
+  await expect(guest.getByRole('dialog')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('俄羅斯方塊：雙方盤面同步、到頂結算、再戰', async ({ browser }) => {
   const errors = [];
   const { host, guest } = await match(browser, 'tetris', errors);

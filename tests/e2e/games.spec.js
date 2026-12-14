@@ -14,9 +14,9 @@ const records = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('g
 
 test('大廳分類、收藏與最近遊玩', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.game-card')).toHaveCount(7);
+  await expect(page.locator('.game-card')).toHaveCount(8);
   await page.getByRole('radio', { name: '單人挑戰' }).click();
-  await expect(page.locator('.game-card')).toHaveCount(2);
+  await expect(page.locator('.game-card')).toHaveCount(3);
   await page.getByRole('radio', { name: '我的收藏' }).click();
   await expect(page.getByText('還沒有收藏')).toBeVisible();
   await page.getByRole('radio', { name: '全部' }).click();
@@ -55,6 +55,26 @@ test('五子棋同機下到五連', async ({ page }) => {
   await expect(page.getByRole('dialog')).toContainText('黑方獲勝');
   await page.getByRole('dialog').getByRole('button', { name: '再玩一次' }).click();
   await expect(page.locator('.has-stone')).toHaveCount(0);
+});
+
+test('貪食蛇單人：撞牆結算；穿牆不會結束', async ({ page }) => {
+  await page.goto('/#/play/snake?mode=solo&variant=classic&difficulty=hard');
+  await expect(page.locator('.snake-canvas')).toBeVisible();
+  await expect(page.getByRole('dialog')).toContainText('遊戲結束', { timeout: 15_000 });
+  await page.goto('/#/play/snake?mode=solo&variant=wrap&difficulty=hard');
+  await page.reload();
+  await page.waitForTimeout(6000);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: '暫停' }).click();
+  await expect(page.getByRole('dialog')).toContainText('已暫停');
+});
+
+test('貪食蛇同機：兩組操作；AI 對戰會分出勝負', async ({ page }) => {
+  await page.goto('/#/play/snake?mode=local');
+  await expect(page.locator('.snake-pad')).toHaveCount(2);
+  await expect(page.getByRole('dialog')).toContainText(/獲勝|和局/, { timeout: 15_000 });
+  await page.goto('/#/play/snake?mode=ai&difficulty=hard');
+  await expect(page.getByRole('dialog')).toContainText('你落敗了', { timeout: 30_000 });
 });
 
 test('圍棋同機：提子、虛手、點目、確認勝負', async ({ page }) => {
@@ -117,7 +137,7 @@ test('俄羅斯方塊：暫停時不下落，離開後停止', async ({ page }) 
   await page.keyboard.press('p');
   await expect(page.getByRole('dialog')).toContainText('已暫停');
   await page.getByRole('dialog').getByRole('button', { name: '返回大廳' }).click();
-  await expect(page.locator('.game-card')).toHaveCount(7);
+  await expect(page.locator('.game-card')).toHaveCount(8);
   await page.keyboard.press('Space');
 });
 
@@ -158,5 +178,5 @@ test('設定保存：主題、暱稱', async ({ page }) => {
 test('無效邀請連結回到大廳並提示', async ({ page }) => {
   await page.goto('/?game=tetris&room=<script>');
   await expect(page.getByText('邀請連結無效')).toBeVisible();
-  await expect(page.locator('.game-card')).toHaveCount(7);
+  await expect(page.locator('.game-card')).toHaveCount(8);
 });

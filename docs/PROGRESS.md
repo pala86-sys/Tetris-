@@ -6,7 +6,8 @@
 - [x] Phase 2 Registry、Router、Storage、Settings、Audio、Theme、生命週期、共用協議
 - [x] Phase 3 房間、邀請、等待室、重連、再戰、伺服器驗證
 - [x] Phase 4 六款遊戲
-- [x] 追加：第七款圍棋（分支 `arena-2.0`，尚未部署）
+- [x] 追加：第八款貪食蛇（分支 `arena-2.0`，尚未部署）
+- [x] 追加：第七款圍棋（分支 `arena-2.0`，2026-12-14 部署，版本 `daa802ac-ed52-455e-a7a7-2c9f44406739`；回滾到上一版（無圍棋）：`npx wrangler rollback 0f68a4aa-eb43-42ca-b967-024ac77ad665`）
 - [x] Phase 5 玩家資料、收藏、最近、戰績、本機排行、成就、每日挑戰、音效、主題
 - [x] Phase 6 PWA、離線、AI Worker、無障礙（自動化範圍）
 - [ ] Phase 7：回歸、安全、本機負載、文件、正式部署已完成；**實機驗證、Lighthouse 未做**

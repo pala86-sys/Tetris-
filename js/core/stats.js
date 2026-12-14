@@ -28,6 +28,10 @@ export function bestEntry(r) {
     if (r.variant === 'sprint') return r.outcome === 'win' ? { key: 'tetris:sprint', value: r.durationMs, lower: true, type: 'time' } : null;
     return { key: `tetris:${r.variant || 'marathon'}`, value: r.score || 0, lower: false, type: 'score' };
   }
+  if (r.game === 'snake') {
+    if (r.mode !== 'solo') return null;
+    return { key: `snake:${r.variant || 'classic'}-${r.difficulty || 'normal'}`, value: r.score || 0, lower: false, type: 'score' };
+  }
   if (r.game === 'minesweeper') {
     return r.outcome === 'win' && r.difficulty !== 'custom' && r.difficulty !== 'daily'
       ? { key: `minesweeper:${r.difficulty}`, value: r.durationMs, lower: true, type: 'time' }
@@ -62,7 +66,7 @@ export const ACHIEVEMENTS = [
   { id: 'gomoku', name: '五子達人', desc: '五子棋擊敗 AI 3 次', progress: (rs) => [count(rs, (r) => r.game === 'gomoku' && r.mode === 'ai' && r.outcome === 'win'), 3] },
   { id: 'comeback', name: '翻盤高手', desc: '黑白棋以 40 子以上獲勝（AI 或好友）', progress: (rs) => flag(rs.some((r) => r.game === 'othello' && r.mode !== 'local' && r.outcome === 'win' && r.score >= 40)) },
   { id: 'mines', name: '排雷專家', desc: '完成高級踩地雷', progress: (rs) => flag(rs.some((r) => r.game === 'minesweeper' && r.difficulty === 'hard' && r.outcome === 'win')) },
-  { id: 'all', name: '全能玩家', desc: '七款遊戲各完成一場', progress: (rs) => [new Set(rs.map((r) => r.game)).size, 7] },
+  { id: 'all', name: '全能玩家', desc: '八款遊戲各完成一場', progress: (rs) => [new Set(rs.map((r) => r.game)).size, 8] },
 ];
 
 /** 回傳本次新解鎖的成就 */
@@ -96,6 +100,7 @@ export function dailyChallenges(dateKey) {
   const lines = pick([20, 30, 40]);
   const discs = pick([34, 36, 40]);
   const gomokuDiff = pick(['easy', 'normal']);
+  const fruit = pick([10, 15, 20]);
   const make = (id, game, text, test) => ({
     id, game, text,
     done: (records) => records.some((r) => r.game === game && taipeiDate(r.ts) === dateKey && test(r)),
@@ -107,6 +112,7 @@ export function dailyChallenges(dateKey) {
     make('gomoku', 'gomoku', `擊敗${DIFF_NAMES[gomokuDiff]}以上的五子棋 AI`, (r) => r.mode === 'ai' && r.outcome === 'win' && (gomokuDiff === 'easy' || r.difficulty !== 'easy')),
     make('othello', 'othello', `黑白棋以 ${discs} 子以上獲勝（AI 或好友）`, (r) => r.mode !== 'local' && r.outcome === 'win' && r.score >= discs),
     make('go', 'go', '完成一場圍棋', () => true),
+    make('snake', 'snake', `單局吃到 ${fruit} 顆果實`, (r) => r.food >= fruit),
     make('minesweeper', 'minesweeper', '完成今日踩地雷固定盤', (r) => r.difficulty === 'daily' && r.outcome === 'win'),
   ];
 }

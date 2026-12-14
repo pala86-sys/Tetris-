@@ -18,12 +18,13 @@ export function modesPage(view, { id }) {
   setHeader({ title: game.name, back: '#/', help: id });
   const opts = (memory[id] ??= {
     variant: 'marathon', difficulty: id === 'minesweeper' ? 'easy' : 'normal',
-    rule: 'free', size: 9, aiSize: 9, turnSeconds: 0, allowUndo: true, rows: 12, cols: 12, mines: 20,
+    rule: 'free', size: 9, aiSize: 9, turnSeconds: 0, allowUndo: true, snake: 'classic', speed: 'normal', rows: 12, cols: 12, mines: 20,
   });
 
   const query = (mode, extra = {}) => {
     const params = new URLSearchParams({ mode, ...extra });
     if (id === 'gomoku') params.set('rule', opts.rule);
+    if (id === 'snake' && mode === 'online') params.set('speed', opts.speed);
     if (id === 'go') params.set('size', mode === 'ai' ? opts.aiSize : opts.size);
     if (BOARD_GAMES.includes(id)) params.set('turn', opts.turnSeconds);
     if (UNDO_GAMES.includes(id)) params.set('undo', opts.allowUndo ? '1' : '0');
@@ -57,7 +58,15 @@ export function modesPage(view, { id }) {
     variant: 'primary', iconName: 'play', onClick: () => navigate(`#/play/${id}?${query(mode, extra?.())}`),
   });
 
+  const speedField = () => field('速度', segmented('速度', [['easy', '慢'], ['normal', '中'], ['hard', '快']], opts.speed, (v) => { opts.speed = v; }));
+
   function soloCard() {
+    if (id === 'snake') {
+      return card('play', '單人挑戰', '吃得愈多愈快，挑戰自己的最佳紀錄',
+        field('玩法', segmented('玩法', [['classic', '經典'], ['wrap', '穿牆'], ['maze', '障礙']], opts.snake, (v) => { opts.snake = v; })),
+        speedField(),
+        start('開始挑戰', 'solo', () => ({ variant: opts.snake, difficulty: opts.speed })));
+    }
     if (id === 'tetris') {
       return card('play', '單人挑戰', '挑戰自己的最佳紀錄',
         field('玩法', segmented('玩法', [['marathon', '經典馬拉松'], ['sprint', '40 行競速'], ['timed', '兩分鐘限時']], opts.variant, (v) => { opts.variant = v; })),
@@ -87,7 +96,7 @@ export function modesPage(view, { id }) {
   }
 
   function aiCard() {
-    return card('chart', '對戰 AI', '難度越高，AI 想得越深',
+    return card('chart', '對戰 AI', id === 'snake' ? '同一盤面搶果實，難度越高 AI 越謹慎' : '難度越高，AI 想得越深',
       field('難度', segmented('AI 難度', game.difficulties.map((d) => [d, DIFF_NAMES[d]]), opts.difficulty, (v) => { opts.difficulty = v; })),
       boardOptions('ai'),
       id === 'go' && h('p', { class: 'muted' }, 'AI 棋力約初學到入門，13 路較弱。'),
@@ -95,7 +104,8 @@ export function modesPage(view, { id }) {
   }
 
   function localCard() {
-    return card('users', '同機雙人', id === 'tetris' ? '一台裝置、兩人同場對攻' : '面對面輪流下棋',
+    return card('users', '同機雙人', { tetris: '一台裝置、兩人同場對攻', snake: '同一盤面、兩條蛇搶果實' }[id] || '面對面輪流下棋',
+      id === 'snake' && h('p', { class: 'muted' }, '玩家 1：方向鍵｜玩家 2：W A S D；手機各用一組方向鈕。'),
       id === 'tetris' && h('p', { class: 'muted' }, '玩家 1：方向鍵・Z/X・空白・C｜玩家 2：A D W S・Q・F・E'),
       id === 'tetris' && matchMedia('(pointer: coarse)').matches && h('p', { class: 'warn' }, '手機螢幕較小，建議使用電腦或平板橫向遊玩。'),
       boardOptions(),
@@ -112,6 +122,7 @@ export function modesPage(view, { id }) {
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
     return card('share', '好友連線', '建立房間後把邀請連結傳給好友',
       boardOptions(),
+      id === 'snake' && speedField(),
       button('建立房間', {
         variant: 'primary', iconName: 'users',
         onClick: () => {

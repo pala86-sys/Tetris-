@@ -38,7 +38,10 @@ export function friendsPage(view) {
 
 const bestLabel = (key) => {
   const [game, variant] = key.split(':');
-  const name = { marathon: '經典馬拉松', sprint: '40 行競速', timed: '兩分鐘限時' }[variant] || DIFF_NAMES[variant];
+  const [shape, speed] = (variant || '').split('-');
+  const name = speed
+    ? `${{ classic: '經典', wrap: '穿牆', maze: '障礙' }[shape]}・${DIFF_NAMES[speed]}速度`
+    : { marathon: '經典馬拉松', sprint: '40 行競速', timed: '兩分鐘限時' }[variant] || DIFF_NAMES[variant];
   return `${getGame(game)?.name}・${name}`;
 };
 
@@ -66,7 +69,7 @@ export function statsPage(view) {
         tile('總遊戲時間', formatDuration(sum.durationMs)),
         tile('最常玩', sum.favorite ? getGame(sum.favorite)?.name : '—')),
       h('p', { class: 'muted' }, '勝率＝勝 ÷（勝＋負＋和），只計算對戰 AI 與好友連線。'),
-      ...(ranking.length && ['tetris', 'othello', 'minesweeper'].includes(game) ? [
+      ...(ranking.length && ['tetris', 'snake', 'othello', 'minesweeper'].includes(game) ? [
         h('h3', {}, '本機排行'),
         h('ol', { class: 'ranking' }, ranking.map((r) => h('li', {},
           h('span', {}, game === 'minesweeper' ? `${DIFF_NAMES[r.difficulty]}・${formatTime(r.durationMs)}` : `${r.score.toLocaleString('zh-TW')} ${game === 'othello' ? '子' : '分'}`),

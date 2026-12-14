@@ -13,7 +13,11 @@ export const GAME_NAMES = {
   gomoku: '五子棋',
   othello: '黑白棋',
   go: '圍棋',
+  snake: '貪食蛇',
 };
+
+/** 各自在用戶端即時運算、伺服器只轉送的遊戲 */
+export const REALTIME_GAMES = ['tetris', 'snake'];
 
 export const QUICK_MESSAGES = ['你好！', '準備好了！', '好厲害！', '精彩的一局！', '再來一場！', '謝謝指教！'];
 export const AVATAR_COUNT = 12;
@@ -45,7 +49,8 @@ export const sanitizeAvatar = (avatar) =>
 export function sanitizeSettings(game, settings) {
   const s = settings && typeof settings === 'object' ? settings : {};
   const out = {};
-  if (game !== 'tetris') out.turnSeconds = [0, 30, 60, 120].includes(s.turnSeconds) ? s.turnSeconds : 0;
+  if (game === 'snake') out.speed = ['easy', 'normal', 'hard'].includes(s.speed) ? s.speed : 'normal';
+  if (!REALTIME_GAMES.includes(game)) out.turnSeconds = [0, 30, 60, 120].includes(s.turnSeconds) ? s.turnSeconds : 0;
   if (game === 'gomoku') out.rule = ['free', 'standard', 'renju'].includes(s.rule) ? s.rule : 'free';
   if (game === 'go') out.size = [9, 13, 19].includes(s.size) ? s.size : 9;
   if (['xiangqi', 'gomoku', 'othello', 'go'].includes(game)) out.allowUndo = s.allowUndo !== false;
