@@ -2,7 +2,7 @@
 import { h, svg, createScope } from '../components/dom.js';
 import { button, segmented, emptyState } from '../components/ui.js';
 import { icon, cover } from '../components/icons.js';
-import { GAMES, getGame } from '../core/registry.js';
+import { GAMES, modesFor, getGame } from '../core/registry.js';
 import { store } from '../core/storage.js';
 import { DIFF_NAMES, MODE_NAMES, formatBest } from '../core/stats.js';
 import { setHeader, navigate } from '../app.js';
@@ -42,7 +42,7 @@ function card(game) {
     h('div', { class: 'game-info' },
       h('h3', {}, game.name),
       h('p', { class: 'game-desc' }, game.desc),
-      h('ul', { class: 'tags', 'aria-label': '支援模式' }, game.modes.map((m) => h('li', {}, MODE_NAMES[m]))),
+      h('ul', { class: 'tags', 'aria-label': '支援模式' }, modesFor(game).map((m) => h('li', {}, MODE_NAMES[m]))),
       best && h('p', { class: 'game-best' }, icon('trophy'), best),
       h('a', { class: 'btn btn-primary', href: `#/g/${game.id}`, 'aria-label': `開始${game.name}` }, '開始')));
 }
@@ -63,7 +63,7 @@ export function homePage(view, { section }) {
   setHeader();
   const grid = h('div', { class: 'game-grid' });
   const renderGrid = () => {
-    const list = GAMES.filter((g) => filter === 'all' || (filter === 'fav' ? store.data.favorites.includes(g.id) : g.modes.includes(filter)));
+    const list = GAMES.filter((g) => filter === 'all' || (filter === 'fav' ? store.data.favorites.includes(g.id) : modesFor(g).includes(filter)));
     grid.replaceChildren(...(list.length ? list.map(card)
       : [emptyState('還沒有收藏', '點遊戲卡右上角的星星即可加入收藏')]));
   };

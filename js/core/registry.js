@@ -44,6 +44,13 @@ export const GAMES = [
 
 export const getGame = (id) => GAMES.find((g) => g.id === id) || null;
 
+/** 兩人要同時操作的遊戲，手機螢幕太窄，不提供同機雙人（平板與電腦保留） */
+const NEEDS_ROOM_FOR_TWO = ['tetris', 'snake'];
+const isPhone = () => globalThis.matchMedia?.('(pointer: coarse) and (max-width: 599px), (pointer: coarse) and (max-height: 599px)').matches === true;
+
+/** 這台裝置實際可玩的模式 */
+export const modesFor = (game) => (NEEDS_ROOM_FOR_TWO.includes(game.id) && isPhone() ? game.modes.filter((m) => m !== 'local') : game.modes);
+
 const s = (title, ...items) => [title, items];
 
 export const RULES_TEXT = {
@@ -51,7 +58,7 @@ export const RULES_TEXT = {
     s('目標', '控制落下的方塊，排滿整行即消除得分；堆到頂端即結束。'),
     s('模式', '經典馬拉松：每消 10 行升一級。', '40 行競速：以最短時間消除 40 行。', '兩分鐘限時：120 秒內取得最高分。', '對戰：一次消 2、3、4 行分別送出 1、2、4 行垃圾行，先堆到頂者敗。'),
     s('操作（玩家 1）', '← → 移動、↑ 或 X 順時針、Z 逆時針、↓ 軟降、空白鍵硬降、C 保留、P 或 Esc 暫停。'),
-    s('操作（同機玩家 2）', 'A D 移動、W 順時針、Q 逆時針、S 軟降、F 硬降、E 保留。'),
+    s('操作（同機玩家 2）', 'A D 移動、W 順時針、Q 逆時針、S 軟降、F 硬降、E 保留。', '同機雙人限平板與電腦，手機不提供。'),
     s('系統', '7-Bag 出塊、SRS 旋轉與踢牆；落地後 0.5 秒鎖定，移動或旋轉可重置（最多 15 次）。'),
   ],
   xiangqi: [
@@ -87,7 +94,7 @@ export const RULES_TEXT = {
     s('目標', '操控蛇吃果實，每吃一顆身體加長；撞到牆、障礙或任何蛇身即結束。'),
     s('單人玩法', '經典：撞牆即結束。', '穿牆：從另一側出現。', '障礙：場上有固定短牆。', '每吃 5 顆加快一些。'),
     s('對戰', '先吃到 15 顆者勝，撞到即落敗；同時撞到為和局。', 'AI 與同機雙人共用一個盤面；好友連線各自一個盤面即時比賽。'),
-    s('操作', '方向鍵或 W A S D、畫面方向鈕，或在盤面上滑動。不能直接回頭。同機雙人時玩家 2 用 W A S D。'),
+    s('操作', '方向鍵或 W A S D、畫面方向鈕，或在盤面上滑動。不能直接回頭。同機雙人時玩家 2 用 W A S D。', '同機雙人限平板與電腦，手機不提供。'),
   ],
   minesweeper: [
     s('目標', '翻開所有沒有地雷的格子。數字表示周圍八格的地雷數。'),

@@ -77,6 +77,30 @@ test('貪食蛇同機：兩組操作；AI 對戰會分出勝負', async ({ page 
   await expect(page.getByRole('dialog')).toContainText('你落敗了', { timeout: 30_000 });
 });
 
+for (const [name, viewport, shown] of [
+  ['手機直向', { width: 390, height: 844 }, false],
+  ['手機橫向', { width: 844, height: 390 }, false],
+  ['平板', { width: 768, height: 1024 }, true],
+]) {
+  test(`${name}${shown ? '保留' : '隱藏'}俄羅斯方塊與貪食蛇的同機雙人`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    for (const game of ['tetris', 'snake']) {
+      await page.goto(`/#/g/${game}`);
+      await expect(page.getByRole('heading', { name: '好友連線' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: '同機雙人' })).toHaveCount(shown ? 1 : 0);
+    }
+    // 棋類輪流下，所有裝置都保留
+    await page.goto('/#/g/gomoku');
+    await expect(page.getByRole('heading', { name: '同機雙人' })).toBeVisible();
+    // 舊的最近遊玩連結也不會進入隱藏的模式
+    await page.goto('/#/play/snake?mode=local');
+    if (shown) await expect(page.locator('.snake-pad')).toHaveCount(2);
+    else await expect(page).toHaveURL(/#\/g\/snake$/);
+    await context.close();
+  });
+}
+
 test('圍棋同機：提子、虛手、點目、確認勝負', async ({ page }) => {
   await page.goto('/#/play/go?mode=local&size=9');
   await expect(page.locator('.cell')).toHaveCount(81);

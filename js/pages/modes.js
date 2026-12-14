@@ -2,7 +2,7 @@
 import { h } from '../components/dom.js';
 import { button, segmented, field, toggle, toast } from '../components/ui.js';
 import { cover, icon } from '../components/icons.js';
-import { getGame } from '../core/registry.js';
+import { getGame, modesFor } from '../core/registry.js';
 import { DIFF_NAMES } from '../core/stats.js';
 import { isRoomCode, normalizeRoomCode } from '../../shared/protocol.js';
 import { setHeader, navigate, showRules } from '../app.js';
@@ -107,7 +107,6 @@ export function modesPage(view, { id }) {
     return card('users', '同機雙人', { tetris: '一台裝置、兩人同場對攻', snake: '同一盤面、兩條蛇搶果實' }[id] || '面對面輪流下棋',
       id === 'snake' && h('p', { class: 'muted' }, '玩家 1：方向鍵｜玩家 2：W A S D；手機各用一組方向鈕。'),
       id === 'tetris' && h('p', { class: 'muted' }, '玩家 1：方向鍵・Z/X・空白・C｜玩家 2：A D W S・Q・F・E'),
-      id === 'tetris' && matchMedia('(pointer: coarse)').matches && h('p', { class: 'warn' }, '手機螢幕較小，建議使用電腦或平板橫向遊玩。'),
       boardOptions(),
       start('開始對戰', 'local'));
   }
@@ -138,5 +137,5 @@ export function modesPage(view, { id }) {
   view.append(
     h('section', { class: 'mode-hero' }, cover(id), h('div', {}, h('p', {}, game.desc),
       button('遊戲規則', { variant: 'ghost', iconName: 'help', onClick: () => showRules(id) }))),
-    h('div', { class: 'mode-grid' }, game.modes.map((mode) => CARDS[mode]())));
+    h('div', { class: 'mode-grid' }, modesFor(game).map((mode) => CARDS[mode]())));
 }

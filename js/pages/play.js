@@ -1,6 +1,6 @@
 /** 本機對局（單人、AI、同機）：延遲載入遊戲模組並管理生命週期 */
 import { button, emptyState, loading } from '../components/ui.js';
-import { getGame } from '../core/registry.js';
+import { getGame, modesFor } from '../core/registry.js';
 import { store } from '../core/storage.js';
 import { sanitizeSettings } from '../../shared/protocol.js';
 import { setHeader, navigate } from '../app.js';
@@ -8,7 +8,7 @@ import { setHeader, navigate } from '../app.js';
 export function playPage(view, { id, params }) {
   const game = getGame(id);
   const mode = params.get('mode');
-  if (!game.modes.includes(mode) || mode === 'online') {
+  if (!modesFor(game).includes(mode) || mode === 'online') {
     navigate(`#/g/${id}`);
     return undefined;
   }
