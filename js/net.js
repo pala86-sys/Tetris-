@@ -6,13 +6,14 @@ export function getWsUrl(override = '') {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const { hostname, host, port, protocol } = location;
 
-  // Render / HTTPS：網頁與 WebSocket 同一個 host（標準 443，不帶 port）
+  // Cloudflare / Render / HTTPS：網頁與 WebSocket 同一個 host
   if (protocol === 'https:' || !port || port === '80' || port === '443') {
     return `${proto}//${host}`;
   }
 
   // 本機開發：前端若在 3456 等 port，伺服器預設 3001
-  if (port !== '3001') {
+  // （8787 是 wrangler dev，網頁與 WebSocket 同一埠）
+  if (port !== '3001' && port !== '8787') {
     return `${proto}//${hostname}:3001`;
   }
 
