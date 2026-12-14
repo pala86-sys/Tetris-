@@ -97,7 +97,7 @@ export function mount(container, ctx) {
     };
   });
   const status = h('p', { class: 'muted snake-status', role: 'status' },
-    versus ? `先吃到 ${TARGET} 顆者勝，撞到即落敗` : `${VARIANTS[variant]}・${DIFF_NAMES[speed]}速度`);
+    versus ? `先吃到 ${TARGET} 顆者勝，撞到即落敗${options.bounce && mode !== 'online' ? '（蛇頭對撞不死）' : ''}` : `${VARIANTS[variant]}・${DIFF_NAMES[speed]}速度`);
 
   const steer = (index, dir) => {
     if (!game || paused || finished) return;
@@ -169,7 +169,7 @@ export function mount(container, ctx) {
   function start(seed = (Math.random() * 2 ** 31) | 0, delay = 3000, resume = null) {
     closeResult();
     pauseModal?.close('restart');
-    game = resume || createGame({ seed, players: mode === 'ai' || mode === 'local' ? 2 : 1, variant });
+    game = resume || createGame({ seed, players: mode === 'ai' || mode === 'local' ? 2 : 1, variant, bounce: options.bounce });
     remote = null;
     countdown = delay;
     elapsed = 0;
@@ -218,6 +218,10 @@ export function mount(container, ctx) {
     const events = step(game);
     for (const event of events) {
       if (!controlled.includes(event.snake)) continue;
+      if (event.type === 'bump') {
+        vibrate(15);
+        continue;
+      }
       if (event.type === 'eat') {
         play('clear');
         vibrate(20);
@@ -295,7 +299,8 @@ export function mount(container, ctx) {
           : [['吃到果實', `${mine.food} 顆`], ['分數', String(mine.food * 10)], ['長度', String(mine.body.length)]]),
         ['時間', formatDuration(durationMs)],
       ],
-      note: versus ? `先吃到 ${TARGET} 顆，或對手撞到即獲勝。` : undefined,
+      note: !versus ? undefined
+        : `先吃到 ${TARGET} 顆，或對手撞到即獲勝。${game.snakes.length === 2 && game.snakes.every((s) => !s.alive) ? '本局雙方同時撞到，以果實數判定。' : ''}`,
       actions: mode === 'online'
         ? [
           { label: '再戰一局', variant: 'primary', keepOpen: true, onClick: rematch },

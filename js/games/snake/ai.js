@@ -33,9 +33,12 @@ export function chooseDir(game, i, difficulty = 'normal', random = Math.random) 
       if (j !== i) for (const dir of Object.keys(DIRS)) danger.add(neighbor(game, other.body[0], dir));
     });
   }
-  const options = Object.keys(DIRS)
+  const open = Object.keys(DIRS)
     .map((dir) => ({ dir, cell: neighbor(game, snake.body[0], dir) }))
     .filter((o) => o.cell >= 0 && !blocked.has(o.cell));
+  // 剛對撞過就換個方向，避免一直頂在一起
+  const others = open.filter((o) => o.dir !== snake.bumped);
+  const options = others.length ? others : open;
   if (!options.length) return snake.dir;
   if (random() < level.wander) return options[Math.floor(random() * options.length)].dir;
   const scored = options.map((o) => {

@@ -101,6 +101,14 @@ for (const [name, viewport, shown] of [
   });
 }
 
+test('貪食蛇可選擇對撞不死', async ({ page }) => {
+  await page.goto('/#/g/snake');
+  await page.getByText('對撞不死').first().click();
+  await page.getByRole('button', { name: '挑戰 AI' }).click();
+  await expect(page).toHaveURL(/bounce=1/);
+  await expect(page.locator('.snake-status')).toContainText('蛇頭對撞不死');
+});
+
 test('圍棋同機：提子、虛手、點目、確認勝負', async ({ page }) => {
   await page.goto('/#/play/go?mode=local&size=9');
   await expect(page.locator('.cell')).toHaveCount(81);

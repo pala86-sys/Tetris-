@@ -25,18 +25,37 @@ test('貪食蛇：不能回頭；撞牆結束，穿牆模式從另一側出現',
   }
 });
 
-test('貪食蛇對戰：正面相撞和局；先達目標者勝', () => {
+test('貪食蛇對戰：正面相撞比果實數；先達目標者勝', () => {
   const head = createGame({ seed: 1, players: 2 });
   head.food = at(0, 0);
   head.snakes[0].body = [at(6, 5), at(5, 5), at(4, 5)];
   head.snakes[1].body = [at(8, 5), at(9, 5), at(10, 5)];
+  const behind = structuredClone(head);
   step(head);
   assert.equal(head.winner, 'draw');
+  // 落後方對撞不能逼和
+  behind.snakes[0].food = 3;
+  behind.snakes[1].food = 10;
+  step(behind);
+  assert.equal(behind.winner, 1);
   const race = createGame({ seed: 1, players: 2 });
   race.snakes[0].food = TARGET - 1;
   race.food = at(5, 6);
   step(race);
   assert.equal(race.winner, 0);
+});
+
+test('貪食蛇對撞不死：頭對頭雙方停住，AI 會自行繞開', () => {
+  for (const gap of [2, 1]) {
+    const g = createGame({ seed: 1, players: 2, bounce: true });
+    g.food = at(0, 0);
+    g.snakes[0].body = [at(6, 5), at(5, 5), at(4, 5)];
+    g.snakes[1].body = [at(6 + gap, 5), at(7 + gap, 5), at(8 + gap, 5)];
+    assert.deepEqual(step(g).map((e) => e.type), ['bump', 'bump']);
+    assert.ok(!g.over && g.snakes[0].body[0] === at(6, 5));
+    turn(g, 1, chooseDir(g, 1, 'normal', () => 0.99));
+    assert.deepEqual(step(g).filter((e) => e.type === 'crash' && e.snake === 1), []);
+  }
 });
 
 test('貪食蛇 AI：單獨練習能持續吃到果實', () => {

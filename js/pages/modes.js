@@ -18,12 +18,13 @@ export function modesPage(view, { id }) {
   setHeader({ title: game.name, back: '#/', help: id });
   const opts = (memory[id] ??= {
     variant: 'marathon', difficulty: id === 'minesweeper' ? 'easy' : 'normal',
-    rule: 'free', size: 9, aiSize: 9, turnSeconds: 0, allowUndo: true, snake: 'classic', speed: 'normal', rows: 12, cols: 12, mines: 20,
+    rule: 'free', size: 9, aiSize: 9, turnSeconds: 0, allowUndo: true, snake: 'classic', speed: 'normal', aiBounce: false, localBounce: false, rows: 12, cols: 12, mines: 20,
   });
 
   const query = (mode, extra = {}) => {
     const params = new URLSearchParams({ mode, ...extra });
     if (id === 'gomoku') params.set('rule', opts.rule);
+    if (id === 'snake' && (mode === 'ai' || mode === 'local') && opts[`${mode}Bounce`]) params.set('bounce', '1');
     if (id === 'snake' && mode === 'online') params.set('speed', opts.speed);
     if (id === 'go') params.set('size', mode === 'ai' ? opts.aiSize : opts.size);
     if (BOARD_GAMES.includes(id)) params.set('turn', opts.turnSeconds);
@@ -59,6 +60,8 @@ export function modesPage(view, { id }) {
   });
 
   const speedField = () => field('速度', segmented('速度', [['easy', '慢'], ['normal', '中'], ['hard', '快']], opts.speed, (v) => { opts.speed = v; }));
+
+  const bounceField = (key) => toggle('對撞不死（蛇頭相撞時雙方停住，轉向後繼續）', opts[key], (v) => { opts[key] = v; });
 
   function soloCard() {
     if (id === 'snake') {
@@ -99,6 +102,7 @@ export function modesPage(view, { id }) {
     return card('chart', '對戰 AI', id === 'snake' ? '同一盤面搶果實，難度越高 AI 越謹慎' : '難度越高，AI 想得越深',
       field('難度', segmented('AI 難度', game.difficulties.map((d) => [d, DIFF_NAMES[d]]), opts.difficulty, (v) => { opts.difficulty = v; })),
       boardOptions('ai'),
+      id === 'snake' && bounceField('aiBounce'),
       id === 'go' && h('p', { class: 'muted' }, 'AI 棋力約初學到入門，13 路較弱。'),
       start('挑戰 AI', 'ai', () => ({ difficulty: opts.difficulty })));
   }
@@ -108,6 +112,7 @@ export function modesPage(view, { id }) {
       id === 'snake' && h('p', { class: 'muted' }, '玩家 1：方向鍵｜玩家 2：W A S D；手機各用一組方向鈕。'),
       id === 'tetris' && h('p', { class: 'muted' }, '玩家 1：方向鍵・Z/X・空白・C｜玩家 2：A D W S・Q・F・E'),
       boardOptions(),
+      id === 'snake' && bounceField('localBounce'),
       start('開始對戰', 'local'));
   }
 
