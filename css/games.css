@@ -130,6 +130,24 @@
 .board-go .cell.terr-black::after { background: #111827; }
 .board-go .cell.terr-white::after { background: #fff; }
 
+/* 搶地雷 */
+.board-minesweeper { --cell-max: 44px; gap: 2px; padding: 4px; background: #0a1020; border-radius: var(--radius-s); }
+.board-minesweeper .board-row { gap: 2px; }
+.board-minesweeper .cell { border-radius: 3px; }
+.board-minesweeper .cell.covered { background: #3b5b8c; }
+.board-minesweeper .cell.open { background: #16233d; }
+.board-minesweeper .cell.found.red { background: #dc2626; }
+.board-minesweeper .cell.found.blue { background: #2563eb; }
+.board-minesweeper .cell.missed { background: #475569; }
+.board-minesweeper .token { display: grid; width: auto; height: auto; background: none; box-shadow: none; font-size: calc(100cqw / var(--cols) * 0.55); font-weight: 800; line-height: 1; color: #fff; }
+.board-minesweeper .n1 .token { color: #60a5fa; }
+.board-minesweeper .n2 .token { color: #4ade80; }
+.board-minesweeper .n3 .token { color: #f87171; }
+.board-minesweeper .n4 .token { color: #c084fc; }
+.board-minesweeper .n5 .token, .board-minesweeper .n6 .token, .board-minesweeper .n7 .token, .board-minesweeper .n8 .token { color: #fbbf24; }
+.board-minesweeper .cell.last::before { inset: 0; border: 2px solid #facc15; border-radius: 3px; }
+.side-dot.blue { background: #2563eb; }
+
 /* 黑白棋 */
 .board-othello { --cell-max: 68px; gap: 2px; padding: 4px; background: #05382a; border-radius: var(--radius-s); }
 .board-othello .board-row { gap: 2px; }

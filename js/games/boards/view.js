@@ -3,8 +3,8 @@ import { h, svg } from '../../components/dom.js';
 import { LABEL } from '../../../shared/rules/xiangqi.js';
 import { FILES as GO_FILES } from '../../../shared/rules/go.js';
 
-const COLOR = { red: '紅', black: '黑', white: '白' };
-const FILES = 'ABCDEFGHIJKLMNO';
+const COLOR = { red: '紅', black: '黑', white: '白', blue: '藍' };
+const FILES = 'ABCDEFGHIJKLMNOP';
 export const coord = (r, c, rows, files = FILES) => `${files[c]}${rows - r}`;
 
 /** 圍棋星位 */
@@ -59,6 +59,18 @@ export const SPECS = {
         classes: [color && 'has-stone', color, dead && 'dead', territory, isStar(state.size, r, c) && 'star'],
         label: `${name}${dead ? '（死子）' : ''}${owner && !color ? `，${COLOR[owner]}方地` : ''}`,
       };
+    },
+  },
+  minesweeper: {
+    rows: 12, cols: 12,
+    cell(state, r, c) {
+      const i = r * state.size + c;
+      const v = state.cells[i];
+      if (typeof v === 'string') return { key: v, classes: ['found', v], text: '✹', label: `${COLOR[v]}方找到的地雷` };
+      if (v !== null) return { key: `n${v}`, classes: ['open', `n${v}`], text: v ? String(v) : '', label: v ? `周圍 ${v} 顆雷` : '空地' };
+      // 地雷位置只在對局結束後才會拿到或顯示
+      if (state.winner && state.mines?.includes(i)) return { key: 'mine', classes: ['missed'], text: '✹', label: '沒被找到的地雷' };
+      return { key: '', classes: ['covered'], label: '未翻開' };
     },
   },
   othello: {

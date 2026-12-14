@@ -93,7 +93,7 @@ export function roomPage(view, { code, params }) {
     const s = room.settings;
     const settings = [
       s.rule && RULE_NAMES[s.rule],
-      s.size && `${s.size} 路`,
+      s.size && (room.game === 'minesweeper' ? `搶地雷 ${s.size}×${s.size}` : `${s.size} 路`),
       s.speed && `速度${{ easy: '慢', normal: '中', hard: '快' }[s.speed]}`,
       s.turnSeconds !== undefined && (s.turnSeconds ? `每步 ${s.turnSeconds} 秒` : '不限時'),
       s.allowUndo !== undefined && (s.allowUndo ? '可悔棋' : '不可悔棋'),

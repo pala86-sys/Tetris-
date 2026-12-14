@@ -36,9 +36,11 @@ export const GAMES = [
     load: () => import('../games/snake/index.js'),
   },
   {
-    id: 'minesweeper', name: '踩地雷', desc: '推理數字，安全排除所有地雷',
-    modes: ['solo'], difficulties: ['easy', 'medium', 'hard', 'custom', 'daily'], rulesVersion: 2,
-    load: () => import('../games/minesweeper/index.js'),
+    id: 'minesweeper', name: '踩地雷', desc: '單人掃雷，或和對手搶地雷',
+    modes: ['solo', 'ai', 'local', 'online'], difficulties: ['easy', 'medium', 'hard', 'custom', 'daily'],
+    aiDifficulties: ['easy', 'normal', 'hard'], rulesVersion: 2,
+    // 單人是掃雷，其他模式是回合制的搶地雷
+    load: (mode) => (mode && mode !== 'solo' ? import('../games/boards/session.js') : import('../games/minesweeper/index.js')),
   },
 ];
 
@@ -100,5 +102,6 @@ export const RULES_TEXT = {
     s('目標', '翻開所有沒有地雷的格子。數字表示周圍八格的地雷數。'),
     s('操作', '點擊翻開；右鍵、長按或插旗模式可插旗。點已翻開的數字且周圍旗數相符，會翻開其餘鄰格。', '鍵盤：方向鍵移動、Enter 翻開、F 插旗。'),
     s('首擊與每日挑戰', '一般模式首擊保證安全。每日盤面依台灣日期產生，起始區域自動翻開，同一天所有人拿到相同盤面。'),
+    s('搶地雷（AI、同機、好友）', '兩人輪流點同一個盤面，目標是找出地雷。', '點到地雷得 1 分並繼續；點到安全格翻開數字、換對手。', '先找到過半地雷者勝：12×12 有 31 顆、16×16 有 51 顆。'),
   ],
 };

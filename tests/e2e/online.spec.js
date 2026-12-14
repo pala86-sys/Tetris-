@@ -119,6 +119,26 @@ test('圍棋：雙方虛手、標記死子、兩邊確認才結束', async ({ br
   expect(errors).toEqual([]);
 });
 
+test('搶地雷：雙方盤面同步，客人端拿不到地雷位置', async ({ browser }) => {
+  const errors = [];
+  const { host, guest } = await match(browser, 'minesweeper', errors);
+  const frames = [];
+  guest.on('websocket', (ws) => ws.on('framereceived', (f) => frames.push(f.payload)));
+  await guest.reload();
+  await expect(guest.locator('.board-minesweeper .cell')).toHaveCount(144);
+  await cell(host, 0, 0).click();
+  await expect(host.locator('.board-minesweeper .cell:not(.covered)').first()).toBeVisible();
+  const opened = await host.locator('.board-minesweeper .cell:not(.covered)').count();
+  await expect(guest.locator('.board-minesweeper .cell:not(.covered)')).toHaveCount(opened);
+  await expect.poll(() => frames.some((f) => String(f).includes('"cells"'))).toBe(true);
+  expect(frames.some((f) => String(f).includes('"mines"'))).toBe(false);
+  await host.getByRole('button', { name: '認輸' }).click();
+  await host.getByRole('dialog').getByRole('button', { name: '認輸' }).click();
+  await expect(guest.getByRole('dialog')).toContainText('你獲勝了');
+  await expect(guest.locator('.board-minesweeper .cell.missed').first()).toBeAttached();
+  expect(errors).toEqual([]);
+});
+
 test('貪食蛇：雙方盤面同步、撞牆結算、再戰', async ({ browser }) => {
   const errors = [];
   const { host, guest } = await match(browser, 'snake', errors);

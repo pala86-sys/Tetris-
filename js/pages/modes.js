@@ -9,7 +9,7 @@ import { setHeader, navigate, showRules } from '../app.js';
 
 const memory = {};
 
-const BOARD_GAMES = ['xiangqi', 'darkchess', 'gomoku', 'othello', 'go'];
+const BOARD_GAMES = ['xiangqi', 'darkchess', 'gomoku', 'othello', 'go', 'minesweeper'];
 const UNDO_GAMES = ['xiangqi', 'gomoku', 'othello', 'go'];
 const RULE_HINTS = { free: '五子以上皆勝', standard: '恰好五子才勝', renju: '黑方禁長連、雙四、雙活三' };
 
@@ -18,7 +18,7 @@ export function modesPage(view, { id }) {
   setHeader({ title: game.name, back: '#/', help: id });
   const opts = (memory[id] ??= {
     variant: 'marathon', difficulty: id === 'minesweeper' ? 'easy' : 'normal',
-    rule: 'free', size: 9, aiSize: 9, turnSeconds: 0, allowUndo: true, snake: 'classic', speed: 'normal', aiBounce: false, localBounce: false, rows: 12, cols: 12, mines: 20,
+    rule: 'free', size: 9, aiSize: 9, turnSeconds: 0, allowUndo: true, snake: 'classic', speed: 'normal', aiBounce: false, localBounce: false, aiLevel: 'normal', mineSize: 12, rows: 12, cols: 12, mines: 20,
   });
 
   const query = (mode, extra = {}) => {
@@ -26,6 +26,7 @@ export function modesPage(view, { id }) {
     if (id === 'gomoku') params.set('rule', opts.rule);
     if (id === 'snake' && (mode === 'ai' || mode === 'local') && opts[`${mode}Bounce`]) params.set('bounce', '1');
     if (id === 'snake' && mode === 'online') params.set('speed', opts.speed);
+    if (id === 'minesweeper' && mode !== 'solo') params.set('size', opts.mineSize);
     if (id === 'go') params.set('size', mode === 'ai' ? opts.aiSize : opts.size);
     if (BOARD_GAMES.includes(id)) params.set('turn', opts.turnSeconds);
     if (UNDO_GAMES.includes(id)) params.set('undo', opts.allowUndo ? '1' : '0');
@@ -36,6 +37,7 @@ export function modesPage(view, { id }) {
 
   const boardOptions = (mode) => [
     id === 'gomoku' && ruleField(),
+    id === 'minesweeper' && field('盤面', segmented('盤面大小', [[12, '12×12・31 雷'], [16, '16×16・51 雷']], opts.mineSize, (v) => { opts.mineSize = v; })),
     id === 'go' && (mode === 'ai' ? sizeField('aiSize', [9, 13]) : sizeField('size', [9, 13, 19])),
     BOARD_GAMES.includes(id) && field('每步限時', segmented('每步限時', [[0, '不限'], [30, '30 秒'], [60, '60 秒'], [120, '120 秒']], opts.turnSeconds, (v) => { opts.turnSeconds = v; })),
     UNDO_GAMES.includes(id) && toggle('允許悔棋', opts.allowUndo, (v) => { opts.allowUndo = v; }),
@@ -99,16 +101,18 @@ export function modesPage(view, { id }) {
   }
 
   function aiCard() {
+    const levelKey = game.aiDifficulties ? 'aiLevel' : 'difficulty';
     return card('chart', '對戰 AI', id === 'snake' ? '同一盤面搶果實，難度越高 AI 越謹慎' : '難度越高，AI 想得越深',
-      field('難度', segmented('AI 難度', game.difficulties.map((d) => [d, DIFF_NAMES[d]]), opts.difficulty, (v) => { opts.difficulty = v; })),
+      id === 'minesweeper' && h('p', { class: 'muted' }, '搶地雷：輪流點格子，比誰先找到過半的地雷。'),
+      field('難度', segmented('AI 難度', (game.aiDifficulties || game.difficulties).map((d) => [d, DIFF_NAMES[d]]), opts[levelKey], (v) => { opts[levelKey] = v; })),
       boardOptions('ai'),
       id === 'snake' && bounceField('aiBounce'),
       id === 'go' && h('p', { class: 'muted' }, 'AI 棋力約初學到入門，13 路較弱。'),
-      start('挑戰 AI', 'ai', () => ({ difficulty: opts.difficulty })));
+      start('挑戰 AI', 'ai', () => ({ difficulty: opts[levelKey] })));
   }
 
   function localCard() {
-    return card('users', '同機雙人', { tetris: '一台裝置、兩人同場對攻', snake: '同一盤面、兩條蛇搶果實' }[id] || '面對面輪流下棋',
+    return card('users', '同機雙人', { tetris: '一台裝置、兩人同場對攻', snake: '同一盤面、兩條蛇搶果實', minesweeper: '輪流點格子，搶先找出地雷' }[id] || '面對面輪流下棋',
       id === 'snake' && h('p', { class: 'muted' }, '玩家 1：方向鍵｜玩家 2：W A S D；手機各用一組方向鈕。'),
       id === 'tetris' && h('p', { class: 'muted' }, '玩家 1：方向鍵・Z/X・空白・C｜玩家 2：A D W S・Q・F・E'),
       boardOptions(),
@@ -124,7 +128,7 @@ export function modesPage(view, { id }) {
       return navigate(`#/room/${code}?game=${id}`);
     };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
-    return card('share', '好友連線', '建立房間後把邀請連結傳給好友',
+    return card('share', '好友連線', id === 'minesweeper' ? '和好友輪流搶地雷' : '建立房間後把邀請連結傳給好友',
       boardOptions(),
       id === 'snake' && speedField(),
       button('建立房間', {

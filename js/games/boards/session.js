@@ -1,5 +1,5 @@
 /**
- * 回合制對局控制器：象棋、暗棋、五子棋、黑白棋共用。
+ * 回合制對局控制器：棋類與搶地雷共用。
  * 同機與 AI 由本機套用規則；好友連線以伺服器狀態為準。
  */
 import { h, createScope } from '../../components/dom.js';
@@ -25,12 +25,13 @@ const SIDE = {
   gomoku: { black: '黑方', white: '白方' },
   othello: { black: '黑方', white: '白方' },
   go: { black: '黑方', white: '白方' },
+  minesweeper: { red: '紅方', blue: '藍方' },
 };
 
 const REASONS = {
   checkmate: '將死', stalemate: '無子可動', general: '將帥被吃', eliminated: '棋子全滅', five: '五子連線',
   full: '棋盤下滿', 'no-move': '無可落子處', count: '終局數子', resign: '認輸', agreement: '雙方同意和棋',
-  timeout: '超過走棋時限', score: '點目結果', left: '對手離開', disconnect: '對手斷線逾時',
+  timeout: '超過走棋時限', score: '點目結果', majority: '找到過半地雷', left: '對手離開', disconnect: '對手斷線逾時',
 };
 
 export function mount(container, ctx) {
@@ -39,7 +40,7 @@ export function mount(container, ctx) {
   const scope = createScope();
   const [first, second] = rules.SEATS;
   const settings = online ? online.room.settings : options;
-  const size = game === 'go' ? settings.size || 9 : undefined;
+  const size = game === 'go' ? settings.size || 9 : game === 'minesweeper' ? settings.size || 12 : undefined;
   const needsConfirm = ['gomoku', 'go'].includes(game) && store.data.settings.confirmPlacement && matchMedia('(pointer: coarse)').matches;
 
   let state = null;
@@ -61,7 +62,7 @@ export function mount(container, ctx) {
   let offerModal = null;
   let shownOffer = '';
   // 手機上格子較密的棋盤可放大到可舒適點選的尺寸
-  const zoomable = (['xiangqi', 'gomoku'].includes(game) || size > 9) && matchMedia('(pointer: coarse)').matches;
+  const zoomable = (['xiangqi', 'gomoku'].includes(game) || (game === 'go' && size > 9) || size === 16) && matchMedia('(pointer: coarse)').matches;
   let zoomed = false;
 
   const statusEl = h('p', { class: 'status-line', role: 'status', 'aria-live': 'polite' });
@@ -115,6 +116,7 @@ export function mount(container, ctx) {
     if (game === 'xiangqi') play(next.check ? 'check' : next.captured.length > prev.captured.length ? 'capture' : 'place');
     else if (game === 'darkchess') play(next.event === 'flip' ? 'flip' : next.event === 'capture' ? 'capture' : 'place');
     else if (game === 'othello') play(next.flipped.length > 2 ? 'capture' : 'place');
+    else if (game === 'minesweeper') play(next.turn === prev.turn ? 'capture' : 'flip');
     else play('place');
     vibrate(12);
     if (game === 'othello' && next.passed && !next.winner) toast(`${SIDE[game][next.passed]}無棋可下，跳過回合`);
@@ -243,7 +245,9 @@ export function mount(container, ctx) {
       return;
     }
     if (!humanTurn()) return;
-    if (game === 'gomoku' || game === 'go') {
+    if (game === 'minesweeper') {
+      if (state.cells[r * state.size + c] === null) submit({ r, c });
+    } else if (game === 'gomoku' || game === 'go') {
       if (state.board[r][c]) return;
       if (game === 'go') {
         const { error } = tryPlay(state, r, c);
@@ -294,7 +298,8 @@ export function mount(container, ctx) {
     const durationMs = Date.now() - startedAt;
     const discs = game === 'othello' ? countDiscs(state.board) : null;
     if (mode === 'online' && game === 'go') render();
-    const score = discs ? discs[myColor || (state.winner === 'draw' ? first : state.winner)] : undefined;
+    const mySide = myColor || (state.winner === 'draw' ? first : state.winner);
+    const score = discs ? discs[mySide] : game === 'minesweeper' ? state.scores[mySide] : undefined;
     let saved = null;
     if (!recorded && state.ply > 0) {
       recorded = true;
@@ -316,6 +321,7 @@ export function mount(container, ctx) {
       ['結果', `${state.winner === 'draw' ? '平手' : `${SIDE[game][state.winner]}勝`}（${REASONS[state.reason] || '對局結束'}）`],
       discs && ['子數', `黑 ${discs.black}｜白 ${discs.white}`],
       state.score && ['點目', `黑 ${state.score.black}｜白 ${state.score.white}（含貼 ${state.komi}）`],
+      game === 'minesweeper' && ['找到地雷', `紅 ${state.scores.red}｜藍 ${state.scores.blue}（共 ${state.total} 顆）`],
       ['手數', String(state.ply)],
       ['時間', formatDuration(durationMs)],
       mode === 'ai' && ['AI 難度', DIFF_NAMES[difficulty]],
@@ -414,6 +420,7 @@ export function mount(container, ctx) {
   function extraFor(color, shown) {
     if (game === 'othello') return `${countDiscs(shown.board)[color]} 子`;
     if (game === 'go') return `提 ${shown.captures[color]} 子`;
+    if (game === 'minesweeper') return `${shown.scores[color]} 顆雷`;
     if (game === 'darkchess') {
       return `剩 ${PIECE_SET.length - shown.captured.filter((p) => p.color === color).length} 子`;
     }
@@ -455,6 +462,7 @@ export function mount(container, ctx) {
     if (game === 'darkchess' && selected && !shown.board[selected.r][selected.c]?.revealed) hint = '・再點一次翻開';
     if (game === 'gomoku' && preview) hint = '・按「確認落子」';
     if (game === 'othello' && shown.passed) hint = `・${SIDE[game][shown.passed]}無棋可下`;
+    if (game === 'minesweeper') hint = `・還有 ${shown.total - shown.scores.red - shown.scores.blue} 顆雷`;
     return `${prefix}${turn}${hint}`;
   }
 
@@ -464,10 +472,10 @@ export function mount(container, ctx) {
     if (needsConfirm && live) {
       items.push(button('確認落子', { variant: 'primary', disabled: !preview, onClick: () => preview && submit(preview), class: 'btn-confirm' }));
     }
-    const canUndo = game !== 'darkchess' && !scoring() && settings.allowUndo !== false && state.ply > 0
+    const canUndo = !['darkchess', 'minesweeper'].includes(game) && !scoring() && settings.allowUndo !== false && state.ply > 0
       && (mode === 'online' ? live && online.room.status === 'playing' : true);
     if (canUndo) items.push(button('悔棋', { iconName: 'undo', onClick: undo, disabled: thinking && mode === 'ai' && state.ply < 1 }));
-    if (live && mode !== 'ai' && game !== 'go') items.push(button('提和', { iconName: 'draw', onClick: offerDraw }));
+    if (live && mode !== 'ai' && !['go', 'minesweeper'].includes(game)) items.push(button('提和', { iconName: 'draw', onClick: offerDraw }));
     if (game === 'go' && live && !scoring()) {
       items.push(button('虛手', { onClick: () => submit({ pass: true }), disabled: !humanTurn() }));
     }
@@ -528,6 +536,8 @@ export function mount(container, ctx) {
         blocks.push(h('div', { class: 'remain' }, h('strong', {}, `${SIDE[game][color]}剩餘`),
           h('span', { class: `remain-list ${color}` }, left.map((t) => LABEL[color][t]).join(' '))));
       }
+    } else if (game === 'minesweeper') {
+      blocks.push(h('p', { class: 'muted' }, `點到地雷得分並繼續；先找到 ${Math.ceil(shown.total / 2)} 顆者勝`));
     } else {
       const moves = game === 'xiangqi' || game === 'go'
         ? shown.moves || []

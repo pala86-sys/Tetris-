@@ -109,6 +109,21 @@ test('貪食蛇可選擇對撞不死', async ({ page }) => {
   await expect(page.locator('.snake-status')).toContainText('蛇頭對撞不死');
 });
 
+test('搶地雷同機：找到地雷續點、翻開空格換人；AI 會回應', async ({ page }) => {
+  await page.goto('/#/play/minesweeper?mode=local&size=12');
+  await expect(page.locator('.cell')).toHaveCount(144);
+  await cell(page, 0, 0).click();
+  await expect(page.locator('.board-minesweeper .cell:not(.covered)').first()).toBeVisible();
+  // 翻開的數字或找到的地雷必須看得到
+  await expect(page.locator('.board-minesweeper .cell:not(.covered) .token').filter({ hasText: /\S/ }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: '悔棋' })).toHaveCount(0);
+  await page.goto('/#/g/minesweeper');
+  await page.getByRole('button', { name: '挑戰 AI' }).click();
+  await expect(page).toHaveURL(/difficulty=normal/);
+  await cell(page, 5, 5).click();
+  await expect(page.locator('.status-line')).toContainText(/輪到你了|勝/, { timeout: 30_000 });
+});
+
 test('圍棋同機：提子、虛手、點目、確認勝負', async ({ page }) => {
   await page.goto('/#/play/go?mode=local&size=9');
   await expect(page.locator('.cell')).toHaveCount(81);

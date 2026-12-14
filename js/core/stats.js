@@ -33,6 +33,7 @@ export function bestEntry(r) {
     return { key: `snake:${r.variant || 'classic'}-${r.difficulty || 'normal'}`, value: r.score || 0, lower: false, type: 'score' };
   }
   if (r.game === 'minesweeper') {
+    if (r.mode && r.mode !== 'solo') return null;
     return r.outcome === 'win' && r.difficulty !== 'custom' && r.difficulty !== 'daily'
       ? { key: `minesweeper:${r.difficulty}`, value: r.durationMs, lower: true, type: 'time' }
       : null;
@@ -65,7 +66,7 @@ export const ACHIEVEMENTS = [
   { id: 'xiangqi', name: '象棋高手', desc: '象棋擊敗困難以上的 AI', progress: (rs) => flag(rs.some((r) => r.game === 'xiangqi' && r.mode === 'ai' && r.outcome === 'win' && ['hard', 'expert'].includes(r.difficulty))) },
   { id: 'gomoku', name: '五子達人', desc: '五子棋擊敗 AI 3 次', progress: (rs) => [count(rs, (r) => r.game === 'gomoku' && r.mode === 'ai' && r.outcome === 'win'), 3] },
   { id: 'comeback', name: '翻盤高手', desc: '黑白棋以 40 子以上獲勝（AI 或好友）', progress: (rs) => flag(rs.some((r) => r.game === 'othello' && r.mode !== 'local' && r.outcome === 'win' && r.score >= 40)) },
-  { id: 'mines', name: '排雷專家', desc: '完成高級踩地雷', progress: (rs) => flag(rs.some((r) => r.game === 'minesweeper' && r.difficulty === 'hard' && r.outcome === 'win')) },
+  { id: 'mines', name: '排雷專家', desc: '完成高級踩地雷', progress: (rs) => flag(rs.some((r) => r.game === 'minesweeper' && (!r.mode || r.mode === 'solo') && r.difficulty === 'hard' && r.outcome === 'win')) },
   { id: 'all', name: '全能玩家', desc: '八款遊戲各完成一場', progress: (rs) => [new Set(rs.map((r) => r.game)).size, 8] },
 ];
 

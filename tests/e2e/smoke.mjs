@@ -6,7 +6,7 @@ const routes = ['#/', '#/g/tetris', '#/g/minesweeper', '#/g/gomoku', '#/friends'
   '#/play/tetris?mode=solo', '#/play/tetris?mode=ai&difficulty=hard', '#/play/tetris?mode=local',
   '#/play/xiangqi?mode=local', '#/play/darkchess?mode=ai', '#/play/gomoku?mode=ai', '#/play/othello?mode=local',
   '#/play/go?mode=ai&size=9', '#/play/go?mode=local&size=19', '#/g/go',
-  '#/play/snake?mode=solo', '#/play/snake?mode=local', '#/play/snake?mode=ai', '#/g/snake',
+  '#/play/minesweeper?mode=local&size=12', '#/play/minesweeper?mode=ai&size=16', '#/g/minesweeper', '#/play/snake?mode=solo', '#/play/snake?mode=local', '#/play/snake?mode=ai', '#/g/snake',
   '#/play/minesweeper?mode=solo&difficulty=easy', '#/play/minesweeper?mode=solo&difficulty=hard'];
 const sizes = [[320, 640], [360, 780], [412, 915], [768, 1024], [1440, 900]];
 const browser = await chromium.launch({ channel: 'msedge' });

@@ -14,6 +14,7 @@ export const GAME_NAMES = {
   othello: '黑白棋',
   go: '圍棋',
   snake: '貪食蛇',
+  minesweeper: '踩地雷',
 };
 
 /** 各自在用戶端即時運算、伺服器只轉送的遊戲 */
@@ -52,6 +53,7 @@ export function sanitizeSettings(game, settings) {
   if (game === 'snake') out.speed = ['easy', 'normal', 'hard'].includes(s.speed) ? s.speed : 'normal';
   if (!REALTIME_GAMES.includes(game)) out.turnSeconds = [0, 30, 60, 120].includes(s.turnSeconds) ? s.turnSeconds : 0;
   if (game === 'gomoku') out.rule = ['free', 'standard', 'renju'].includes(s.rule) ? s.rule : 'free';
+  if (game === 'minesweeper') out.size = [12, 16].includes(s.size) ? s.size : 12;
   if (game === 'go') out.size = [9, 13, 19].includes(s.size) ? s.size : 9;
   if (['xiangqi', 'gomoku', 'othello', 'go'].includes(game)) out.allowUndo = s.allowUndo !== false;
   return out;

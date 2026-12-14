@@ -58,7 +58,7 @@ export function statsPage(view) {
     const list = records.filter((r) => (mode === 'all' || r.mode === mode) && (game === 'all' || r.game === game));
     const sum = summarize(list);
     const ranking = game !== 'all'
-      ? list.filter((r) => (game === 'minesweeper' ? r.outcome === 'win' : r.score > 0))
+      ? list.filter((r) => (game === 'minesweeper' ? r.mode === 'solo' && r.outcome === 'win' : r.score > 0))
         .sort((a, b) => (game === 'minesweeper' ? a.durationMs - b.durationMs : b.score - a.score)).slice(0, 5)
       : [];
     body.replaceChildren(
