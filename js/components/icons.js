@@ -1,0 +1,82 @@
+/** 自繪圖示、頭像與遊戲封面（皆為本專案原創 SVG） */
+import { svg } from './dom.js';
+
+const PATHS = {
+  home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
+  grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  users: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 3.5a4 4 0 010 7.5M18 15c2.5.6 4 2.6 4 6',
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  settings: 'M12 15a3 3 0 100-6 3 3 0 000 6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1',
+  volume: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 010 6M19 6a8 8 0 010 12',
+  mute: 'M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6',
+  back: 'M15 5l-7 7 7 7',
+  help: 'M9 9a3 3 0 114 2.8c-.8.3-1 1-1 2.2M12 18v.5',
+  pause: 'M8 5v14M16 5v14',
+  play: 'M7 4l13 8-13 8z',
+  restart: 'M4 12a8 8 0 102.5-5.8M4 4v4h4',
+  undo: 'M9 7L4 12l5 5M4 12h10a6 6 0 016 6',
+  flag: 'M5 21V4M5 4h12l-2 4 2 4H5',
+  draw: 'M5 9h14M5 15h14',
+  share: 'M18 8a3 3 0 100-6 3 3 0 000 6zM6 15a3 3 0 100-6 3 3 0 000 6zM18 22a3 3 0 100-6 3 3 0 000 6zM8.6 10.6l6.8-4M8.6 13.4l6.8 4',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  star: 'M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z',
+  close: 'M6 6l12 12M18 6L6 18',
+  chat: 'M4 5h16v11H9l-5 4z',
+  left: 'M19 12H5M11 6l-6 6 6 6',
+  right: 'M5 12h14M13 6l6 6-6 6',
+  down: 'M12 5v14M6 13l6 6 6-6',
+  drop: 'M12 3v12M6 10l6 6 6-6M5 21h14',
+  rotate: 'M20 12a8 8 0 11-2.5-5.8M20 4v4h-4',
+  rotateCCW: 'M4 12a8 8 0 102.5-5.8M4 4v4h4',
+  hold: 'M5 4h14v16l-7-4-7 4z',
+  first: 'M6 5v14M18 5l-9 7 9 7z',
+  prev: 'M16 5l-9 7 9 7z',
+  next: 'M8 5l9 7-9 7z',
+  last: 'M18 5v14M6 5l9 7-9 7z',
+  zoomIn: 'M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l5 5M8 11h6M11 8v6',
+  zoomOut: 'M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l5 5M8 11h6',
+  mine: 'M12 17a5 5 0 100-10 5 5 0 000 10zM12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',
+  trophy: 'M7 4h10v5a5 5 0 01-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 14v4M8 21h8',
+};
+
+export function icon(name) {
+  return svg(
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PATHS[name] || ''}"/></svg>`,
+    'icon',
+  );
+}
+
+const HUES = [190, 260, 330, 20, 45, 140, 210, 290, 0, 100, 170, 230];
+
+export function avatar(index = 0, className = 'avatar') {
+  const i = ((index % 12) + 12) % 12;
+  const hue = HUES[i];
+  const eyes = [
+    '<circle cx="14" cy="18" r="2.5"/><circle cx="26" cy="18" r="2.5"/>',
+    '<rect x="11" y="16" width="6" height="4" rx="1"/><rect x="23" y="16" width="6" height="4" rx="1"/>',
+    '<path d="M11 19q3-4 6 0M23 19q3-4 6 0" stroke="#08101f" stroke-width="2.5" fill="none"/>',
+  ][i % 3];
+  const mouth = i % 2 === 0 ? 'M13 26q7 6 14 0' : 'M14 27h12';
+  const antenna = i % 4 === 0 ? `<path d="M20 2v6" stroke="hsl(${hue} 80% 70%)" stroke-width="3"/>` : '';
+  return svg(
+    `<svg viewBox="0 0 40 40" aria-hidden="true">${antenna}<rect x="3" y="6" width="34" height="31" rx="${8 + (i % 3) * 4}" fill="hsl(${hue} 75% 62%)"/><g fill="#08101f">${eyes}</g><path d="${mouth}" stroke="#08101f" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`,
+    className,
+  );
+}
+
+const art = (inner) => `<svg viewBox="0 0 160 100" aria-hidden="true" preserveAspectRatio="xMidYMid slice">${inner}</svg>`;
+const block = (x, y, c) => `<rect x="${x}" y="${y}" width="17" height="17" rx="3" fill="${c}"/><rect x="${x + 2}" y="${y + 2}" width="13" height="4" rx="2" fill="#fff" opacity=".35"/>`;
+const disc = (x, y, r, fill, stroke = '#0006') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>`;
+const chessman = (x, y, ch, color) => `${disc(x, y, 19, '#f3dcae', color)}<circle cx="${x}" cy="${y}" r="14" fill="none" stroke="${color}"/><text x="${x}" y="${y + 7}" text-anchor="middle" font-size="19" font-weight="700" fill="${color}" font-family="serif">${ch}</text>`;
+const blocks = (list, color) => list.map(([x, y]) => block(x, y, color)).join('');
+
+const COVERS = {
+  tetris: () => `<rect width="160" height="100" fill="#15173a"/>${blocks([[44, 68], [62, 68], [80, 68], [98, 68], [80, 50]], '#8b5cf6')}${blocks([[44, 50], [62, 50], [44, 32]], '#22d3ee')}${blocks([[98, 14], [116, 14], [98, 32]], '#6366f1')}`,
+  xiangqi: () => `<rect width="160" height="100" fill="#6b4423"/><path d="M0 20h160M0 50h160M0 80h160M30 0v100M70 0v100M110 0v100M150 0v100" stroke="#e8c78f" opacity=".45"/>${chessman(55, 52, '帥', '#b91c1c')}${chessman(108, 46, '將', '#1f2937')}`,
+  darkchess: () => `<rect width="160" height="100" fill="#4a1420"/>${disc(40, 50, 22, '#7c2d12', '#fbbf24')}<circle cx="40" cy="50" r="12" fill="none" stroke="#fbbf24" stroke-width="2"/>${chessman(90, 46, '炮', '#b91c1c')}${disc(132, 60, 20, '#7c2d12', '#fbbf24')}`,
+  gomoku: () => `<rect width="160" height="100" fill="#c99a52"/><path d="M0 14h160M0 32h160M0 50h160M0 68h160M0 86h160M26 0v100M44 0v100M62 0v100M80 0v100M98 0v100M116 0v100M134 0v100" stroke="#5b3b12" stroke-width=".8"/>${[[44, 86], [62, 68], [80, 50], [98, 32], [116, 14]].map(([x, y]) => disc(x, y, 8, '#111827')).join('')}${[[62, 50], [80, 68], [98, 50], [44, 68]].map(([x, y]) => disc(x, y, 8, '#f8fafc')).join('')}`,
+  othello: () => `<rect width="160" height="100" fill="#0f7a55"/><path d="M0 25h160M0 50h160M0 75h160M40 0v100M80 0v100M120 0v100" stroke="#05382a" stroke-width="2"/>${disc(60, 37, 11, '#0b0f14')}${disc(100, 37, 11, '#f8fafc')}${disc(60, 63, 11, '#f8fafc')}${disc(100, 63, 11, '#0b0f14')}${disc(140, 63, 11, '#f8fafc')}`,
+  minesweeper: () => `<rect width="160" height="100" fill="#0e2344"/>${Array.from({ length: 15 }, (_, i) => `<rect x="${32 + (i % 5) * 20}" y="${20 + Math.floor(i / 5) * 20}" width="18" height="18" rx="3" fill="${[2, 6, 7, 12].includes(i) ? '#1e3a66' : '#3b5b8c'}"/>`).join('')}<text x="81" y="33" text-anchor="middle" font-size="13" font-weight="700" fill="#fbbf24">1</text><text x="61" y="53" text-anchor="middle" font-size="13" font-weight="700" fill="#fb923c">2</text><path d="M101 63v-14l11 4-11 4" fill="#fb923c" stroke="#fb923c" stroke-width="2"/>`,
+};
+
+export const cover = (id) => svg(art(COVERS[id]?.() ?? ''), 'cover-art');

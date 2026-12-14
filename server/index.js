@@ -1,89 +1,80 @@
+/** 本機版伺服器：靜態網頁 + 線上對戰（房間邏輯與 Cloudflare 版共用 room-core.js） */
 import { createServer } from 'http';
 import { readFile } from 'fs/promises';
-import { join, extname } from 'path';
+import { join, extname, normalize, sep } from 'path';
 import { fileURLToPath } from 'url';
 import { WebSocketServer } from 'ws';
+import { Room } from './room-core.js';
+import { renderServiceWorker } from '../scripts/precache.js';
+import {
+  MAX_MESSAGE_BYTES, createBucket, isRoomCode, normalizeRoomCode, parseMessage, randomRoomCode,
+} from '../shared/protocol.js';
 
-const __dirname = fileURLToPath(new URL('.', import.meta.url));
-const ROOT = join(__dirname, '..');
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PORT = Number(process.env.PORT) || 3001;
+/** 只公開前端檔案 */
+const PUBLIC_FILES = new Set(['index.html', 'manifest.webmanifest', 'sw.js']);
+const PUBLIC_DIRS = new Set(['css', 'js', 'shared', 'assets']);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json',
-  '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
 };
 
-/** @type {Map<string, { id: string, host: import('ws').WebSocket, guest: import('ws').WebSocket | null }>} */
+/** @type {Map<string, {room: Room, sockets: any[], timer: any}>} */
 const rooms = new Map();
 
-/** @type {WeakMap<import('ws').WebSocket, { roomId: string, playerIndex: number }>} */
-const socketMeta = new WeakMap();
+const send = (ws, msg) => {
+  if (ws?.readyState === 1) ws.send(JSON.stringify(msg));
+};
 
-function createRoomId() {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let id = '';
-  for (let i = 0; i < 6; i++) {
-    id += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return rooms.has(id) ? createRoomId() : id;
-}
-
-function send(ws, type, payload = {}) {
-  if (ws.readyState === ws.OPEN) {
-    ws.send(JSON.stringify({ type, ...payload }));
+function deliver(entry, out, sender) {
+  for (const { to, msg } of out) {
+    if (to === null) send(sender, msg);
+    else if (to === 'all') entry.sockets.forEach((ws) => send(ws, msg));
+    else send(entry.sockets[to], msg);
   }
 }
 
-function broadcastRoom(room, type, payload, except = null) {
-  for (const peer of [room.host, room.guest]) {
-    if (peer && peer !== except && peer.readyState === peer.OPEN) {
-      send(peer, type, payload);
-    }
+/** 房間有變動後：重排喚醒時間、清掉已關閉的房間 */
+function settle(code, entry) {
+  clearTimeout(entry.timer);
+  const next = entry.room.nextDeadline();
+  if (next === null) {
+    rooms.delete(code);
+    entry.sockets.forEach((ws) => { if (ws) ws.seat = null; });
+    return;
   }
-}
-
-function getRoom(ws) {
-  const meta = socketMeta.get(ws);
-  if (!meta) return null;
-  return rooms.get(meta.roomId) || null;
-}
-
-function cleanupSocket(ws) {
-  const meta = socketMeta.get(ws);
-  if (!meta) return;
-  const room = rooms.get(meta.roomId);
-  if (!room) return;
-
-  const other = ws === room.host ? room.guest : room.host;
-  if (other && other.readyState === other.OPEN) {
-    send(other, 'opponentLeft', { message: '對手已離開對戰' });
-  }
-
-  rooms.delete(meta.roomId);
-  socketMeta.delete(ws);
+  entry.timer = setTimeout(() => {
+    deliver(entry, entry.room.tick());
+    settle(code, entry);
+  }, Math.max(0, next - Date.now()) + 5);
+  entry.timer.unref?.();
 }
 
 const httpServer = createServer(async (req, res) => {
   try {
-    let urlPath = req.url?.split('?')[0] || '/';
+    const urlPath = decodeURIComponent(req.url.split('?')[0]);
     if (urlPath === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ ok: true }));
       return;
     }
-    if (urlPath === '/') urlPath = '/index.html';
-    const filePath = join(ROOT, urlPath);
-    if (!filePath.startsWith(ROOT)) {
-      res.writeHead(403);
-      res.end('Forbidden');
-      return;
-    }
-    const data = await readFile(filePath);
-    const ext = extname(filePath);
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+    const rel = normalize(urlPath === '/' ? 'index.html' : urlPath.slice(1));
+    const [top, ...rest] = rel.split(sep);
+    const allowed = rest.length ? PUBLIC_DIRS.has(top) : PUBLIC_FILES.has(top);
+    if (!allowed || rel.includes('..')) throw new Error('not public');
+    const data = rel === 'sw.js' ? await renderServiceWorker(ROOT) : await readFile(join(ROOT, rel));
+    res.writeHead(200, {
+      'Content-Type': MIME[extname(rel)] || 'application/octet-stream',
+      'Cache-Control': 'no-cache',
+      'X-Content-Type-Options': 'nosniff',
+    });
     res.end(data);
   } catch {
     res.writeHead(404);
@@ -91,93 +82,91 @@ const httpServer = createServer(async (req, res) => {
   }
 });
 
-const wss = new WebSocketServer({ server: httpServer });
+/** 接受同主機，以及本機開發用的其他連接埠 */
+function originAllowed(req) {
+  const { origin, host } = req.headers;
+  if (!origin) return true;
+  try {
+    const url = new URL(origin);
+    return url.host === host || ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  } catch {
+    return false;
+  }
+}
 
-wss.on('connection', (ws) => {
-  ws.on('message', (raw) => {
-    let msg;
-    try {
-      msg = JSON.parse(raw.toString());
-    } catch {
-      send(ws, 'error', { message: '無效的訊息格式' });
+const wss = new WebSocketServer({
+  server: httpServer,
+  maxPayload: MAX_MESSAGE_BYTES,
+  verifyClient: ({ req }) => originAllowed(req),
+});
+
+wss.on('connection', (ws, req) => {
+  const params = new URL(req.url, 'http://localhost').searchParams;
+  const creating = params.get('create') === '1';
+  let code = normalizeRoomCode(params.get('room'));
+  if (creating) {
+    do code = randomRoomCode(); while (rooms.has(code));
+  }
+  const allow = createBucket();
+  let failures = 0;
+  ws.seat = null;
+  ws.on('error', () => {});
+
+  ws.on('message', (raw, isBinary) => {
+    if (!allow()) {
+      send(ws, { type: 'error', code: 'rate-limit', message: '操作太頻繁，請稍候' });
       return;
     }
-
-    switch (msg.type) {
-      case 'create': {
-        const roomId = createRoomId();
-        rooms.set(roomId, { id: roomId, host: ws, guest: null });
-        socketMeta.set(ws, { roomId, playerIndex: 0 });
-        send(ws, 'created', { roomId, playerIndex: 0 });
-        break;
-      }
-
-      case 'join': {
-        const roomId = String(msg.roomId || '').toUpperCase().trim();
-        const room = rooms.get(roomId);
-        if (!room) {
-          send(ws, 'error', { message: '找不到房間，請確認房間代碼' });
-          return;
-        }
-        if (room.guest) {
-          send(ws, 'error', { message: '房間已滿' });
-          return;
-        }
-        room.guest = ws;
-        socketMeta.set(ws, { roomId, playerIndex: 1 });
-        send(ws, 'joined', { roomId, playerIndex: 1 });
-        send(room.host, 'opponentJoined', { message: '對手已加入！' });
-        break;
-      }
-
-      case 'ready': {
-        const room = getRoom(ws);
-        if (!room || !room.guest) {
-          send(ws, 'error', { message: '尚無對手加入' });
-          return;
-        }
-        room.ready = room.ready || new Set();
-        room.ready.add(ws);
-        if (room.ready.size >= 2) {
-          const startAt = Date.now() + 3500;
-          broadcastRoom(room, 'gameStart', { startAt });
-          room.ready.clear();
-        } else {
-          broadcastRoom(room, 'opponentReady', {}, ws);
-        }
-        break;
-      }
-
-      case 'game': {
-        const room = getRoom(ws);
-        const meta = socketMeta.get(ws);
-        if (!room || !meta) return;
-        const target = ws === room.host ? room.guest : room.host;
-        if (target?.readyState === target.OPEN) {
-          send(target, 'game', { from: meta.playerIndex, payload: msg.payload });
-        }
-        break;
-      }
-
-      case 'gameOver': {
-        const room = getRoom(ws);
-        const meta = socketMeta.get(ws);
-        if (!room || !meta) return;
-        const target = ws === room.host ? room.guest : room.host;
-        if (target?.readyState === target.OPEN) {
-          send(target, 'gameOver', { from: meta.playerIndex, reason: msg.reason });
-        }
-        break;
-      }
-
-      default:
-        send(ws, 'error', { message: '未知的訊息類型' });
+    const msg = isBinary ? null : parseMessage(raw.toString());
+    if (!msg) {
+      send(ws, { type: 'error', code: 'bad-message', message: '無效的訊息格式' });
+      return;
     }
+    if (ws.seat === null) {
+      if (!isRoomCode(code)) {
+        send(ws, { type: 'error', code: 'not-found', message: '房間代碼格式不正確', fatal: true });
+        return;
+      }
+      const entry = rooms.get(code) || { room: new Room(), sockets: [null, null], timer: null };
+      const { seat, out } = entry.room.enter(msg, code);
+      if (seat === null) {
+        deliver(entry, out, ws);
+        if (++failures >= 5) ws.close(1008);
+        return;
+      }
+      const previous = entry.sockets[seat];
+      if (previous && previous !== ws) {
+        previous.seat = null;
+        previous.close(4000, 'replaced');
+      }
+      ws.seat = seat;
+      entry.sockets[seat] = ws;
+      rooms.set(code, entry);
+      deliver(entry, out, ws);
+      settle(code, entry);
+      return;
+    }
+    const entry = rooms.get(code);
+    if (!entry) return;
+    const seat = ws.seat;
+    const out = entry.room.handle(seat, msg);
+    deliver(entry, out, ws);
+    if (msg.type === 'leave') {
+      entry.sockets[seat] = null;
+      ws.seat = null;
+    }
+    settle(code, entry);
   });
 
-  ws.on('close', () => cleanupSocket(ws));
+  ws.on('close', () => {
+    const entry = rooms.get(code);
+    if (!entry || ws.seat === null || entry.sockets[ws.seat] !== ws) return;
+    entry.sockets[ws.seat] = null;
+    deliver(entry, entry.room.disconnect(ws.seat));
+    settle(code, entry);
+  });
 });
 
 httpServer.listen(PORT, '0.0.0.0', () => {
-  console.log(`Tetris server listening on port ${PORT}`);
+  console.log(`Game Arena server listening on port ${PORT}`);
 });

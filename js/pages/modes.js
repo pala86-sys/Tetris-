@@ -1,0 +1,126 @@
+/** 模式選擇：依遊戲實際支援的模式列出，單頁完成設定 */
+import { h } from '../components/dom.js';
+import { button, segmented, field, toggle, toast } from '../components/ui.js';
+import { cover, icon } from '../components/icons.js';
+import { getGame } from '../core/registry.js';
+import { DIFF_NAMES } from '../core/stats.js';
+import { isRoomCode, normalizeRoomCode } from '../../shared/protocol.js';
+import { setHeader, navigate, showRules } from '../app.js';
+
+const memory = {};
+
+const BOARD_GAMES = ['xiangqi', 'darkchess', 'gomoku', 'othello'];
+const UNDO_GAMES = ['xiangqi', 'gomoku', 'othello'];
+const RULE_HINTS = { free: '五子以上皆勝', standard: '恰好五子才勝', renju: '黑方禁長連、雙四、雙活三' };
+
+export function modesPage(view, { id }) {
+  const game = getGame(id);
+  setHeader({ title: game.name, back: '#/', help: id });
+  const opts = (memory[id] ??= {
+    variant: 'marathon', difficulty: id === 'minesweeper' ? 'easy' : 'normal',
+    rule: 'free', turnSeconds: 0, allowUndo: true, rows: 12, cols: 12, mines: 20,
+  });
+
+  const query = (mode, extra = {}) => {
+    const params = new URLSearchParams({ mode, ...extra });
+    if (id === 'gomoku') params.set('rule', opts.rule);
+    if (BOARD_GAMES.includes(id)) params.set('turn', opts.turnSeconds);
+    if (UNDO_GAMES.includes(id)) params.set('undo', opts.allowUndo ? '1' : '0');
+    return params.toString();
+  };
+
+  const boardOptions = () => [
+    id === 'gomoku' && ruleField(),
+    BOARD_GAMES.includes(id) && field('每步限時', segmented('每步限時', [[0, '不限'], [30, '30 秒'], [60, '60 秒'], [120, '120 秒']], opts.turnSeconds, (v) => { opts.turnSeconds = v; })),
+    UNDO_GAMES.includes(id) && toggle('允許悔棋', opts.allowUndo, (v) => { opts.allowUndo = v; }),
+  ];
+
+  function ruleField() {
+    const hint = h('p', { class: 'muted' }, RULE_HINTS[opts.rule]);
+    return h('div', {},
+      field('勝負規則', segmented('勝負規則', [['free', '自由'], ['standard', '標準五連'], ['renju', '禁手']], opts.rule, (v) => {
+        opts.rule = v;
+        hint.textContent = RULE_HINTS[v];
+      })),
+      hint);
+  }
+
+  const card = (iconName, title, text, ...body) => h('section', { class: 'mode-card' },
+    h('header', {}, icon(iconName), h('div', {}, h('h2', {}, title), h('p', { class: 'muted' }, text))),
+    body);
+
+  const start = (label, mode, extra) => button(label, {
+    variant: 'primary', iconName: 'play', onClick: () => navigate(`#/play/${id}?${query(mode, extra?.())}`),
+  });
+
+  function soloCard() {
+    if (id === 'tetris') {
+      return card('play', '單人挑戰', '挑戰自己的最佳紀錄',
+        field('玩法', segmented('玩法', [['marathon', '經典馬拉松'], ['sprint', '40 行競速'], ['timed', '兩分鐘限時']], opts.variant, (v) => { opts.variant = v; })),
+        start('開始挑戰', 'solo', () => ({ variant: opts.variant })));
+    }
+    const custom = h('div', { class: 'custom-fields' }, [['rows', '高（列）', 5, 30], ['cols', '寬（欄）', 5, 30], ['mines', '地雷數', 1, 891]].map(([key, label, min, max]) =>
+      h('label', {}, h('span', {}, label), h('input', {
+        type: 'number', inputmode: 'numeric', min: String(min), max: String(max), value: String(opts[key]),
+        onChange: (e) => { opts[key] = Number(e.target.value); },
+      }))));
+    const info = h('p', { class: 'muted' });
+    const describe = () => {
+      custom.hidden = opts.difficulty !== 'custom';
+      info.textContent = {
+        easy: '9×9，10 顆地雷', medium: '16×16，40 顆地雷', hard: '30×16，99 顆地雷',
+        custom: '邊長 5–30 格；地雷數至多為格數減 9', daily: '16×16，40 顆地雷；每天（台灣時間）一組固定盤面',
+      }[opts.difficulty];
+    };
+    describe();
+    return card('play', '單人挑戰', '首擊安全，最快通關時間列入個人最佳',
+      field('難度', segmented('難度', [['easy', '初級'], ['medium', '中級'], ['hard', '高級'], ['custom', '自訂'], ['daily', '每日挑戰']], opts.difficulty, (v) => { opts.difficulty = v; describe(); })),
+      custom, info,
+      start('開始掃雷', 'solo', () => ({
+        difficulty: opts.difficulty,
+        ...(opts.difficulty === 'custom' ? { rows: opts.rows, cols: opts.cols, mines: opts.mines } : {}),
+      })));
+  }
+
+  function aiCard() {
+    return card('chart', '對戰 AI', '難度越高，AI 想得越深',
+      field('難度', segmented('AI 難度', game.difficulties.map((d) => [d, DIFF_NAMES[d]]), opts.difficulty, (v) => { opts.difficulty = v; })),
+      boardOptions(),
+      start('挑戰 AI', 'ai', () => ({ difficulty: opts.difficulty })));
+  }
+
+  function localCard() {
+    return card('users', '同機雙人', id === 'tetris' ? '一台裝置、兩人同場對攻' : '面對面輪流下棋',
+      id === 'tetris' && h('p', { class: 'muted' }, '玩家 1：方向鍵・Z/X・空白・C｜玩家 2：A D W S・Q・F・E'),
+      id === 'tetris' && matchMedia('(pointer: coarse)').matches && h('p', { class: 'warn' }, '手機螢幕較小，建議使用電腦或平板橫向遊玩。'),
+      boardOptions(),
+      start('開始對戰', 'local'));
+  }
+
+  function onlineCard() {
+    const input = h('input', { type: 'text', maxlength: '6', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: '輸入 6 碼房間代碼', 'aria-label': '房間代碼' });
+    const join = () => {
+      const code = normalizeRoomCode(input.value);
+      if (!isRoomCode(code)) return toast('房間代碼為 6 個英數字，請再確認');
+      return navigate(`#/room/${code}?game=${id}`);
+    };
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
+    return card('share', '好友連線', '建立房間後把邀請連結傳給好友',
+      boardOptions(),
+      button('建立房間', {
+        variant: 'primary', iconName: 'users',
+        onClick: () => {
+          if (!navigator.onLine) return toast('目前離線，無法建立房間');
+          return navigate(`#/room/new?${query('online', { game: id })}`);
+        },
+      }),
+      h('div', { class: 'join-row' }, input, button('加入', { onClick: join })));
+  }
+
+  const CARDS = { solo: soloCard, ai: aiCard, local: localCard, online: onlineCard };
+  view.className = 'page-modes';
+  view.append(
+    h('section', { class: 'mode-hero' }, cover(id), h('div', {}, h('p', {}, game.desc),
+      button('遊戲規則', { variant: 'ghost', iconName: 'help', onClick: () => showRules(id) }))),
+    h('div', { class: 'mode-grid' }, game.modes.map((mode) => CARDS[mode]())));
+}

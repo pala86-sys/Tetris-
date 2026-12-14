@@ -1,0 +1,233 @@
+/* ───── 回合制棋類共用 ───── */
+.session { display: grid; gap: var(--s3); grid-template-columns: minmax(0, 1fr); }
+.session-main { min-width: 0; }
+.side-info { padding: var(--s3); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); align-self: start; }
+@media (min-width: 900px) { .session { grid-template-columns: minmax(0, 1fr) 280px; } }
+
+.player-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.player-card { display: flex; align-items: center; gap: var(--s2); min-width: 0; padding: var(--s2); background: var(--card); border: 2px solid var(--line); border-radius: var(--radius); }
+.player-card.active { border-color: var(--accent); }
+.player-card .avatar { width: 32px; height: 32px; }
+.player-meta { display: grid; flex: 1; min-width: 0; line-height: 1.3; }
+.player-meta strong, .player-meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.85rem; }
+.player-meta span { color: var(--muted); }
+.side-dot { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 50%; border: 1px solid #94a3b8; }
+.side-dot.red { background: #dc2626; }
+.side-dot.black { background: #111827; }
+.side-dot.white { background: #f8fafc; }
+.turn-clock { font-variant-numeric: tabular-nums; font-weight: 700; }
+.turn-clock.urgent { color: var(--error); }
+.status-line { margin: var(--s2) 0; min-height: 1.55em; text-align: center; font-weight: 700; }
+.status-line.alert { color: var(--error); }
+.action-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s2); margin-top: var(--s2); }
+.action-bar .btn-confirm { flex: 1 1 100%; max-width: 320px; }
+.replay-bar { display: flex; align-items: center; justify-content: center; gap: var(--s1); margin-top: var(--s1); }
+.replay-pos { min-width: 6.5em; text-align: center; color: var(--muted); font-size: 0.85rem; }
+.remain { margin-bottom: var(--s2); }
+.remain strong { display: block; }
+.remain-list { letter-spacing: 0.1em; }
+.remain-list.red { color: #f87171; }
+.move-list { max-height: 260px; overflow-y: auto; list-style: decimal inside; display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s3); font-size: 0.9rem; }
+
+.board-wrap { display: flex; justify-content: center; max-width: 100%; }
+.board-wrap.zoomed { display: block; overflow: auto; max-height: 70dvh; overscroll-behavior: contain; }
+.board {
+  --cell-max: 64px;
+  position: relative;
+  display: grid;
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  aspect-ratio: var(--cols) / var(--rows);
+  width: min(100%, calc(var(--cols) * var(--cell-max)), calc((100dvh - 290px) * var(--cols) / var(--rows)));
+  min-width: min(100%, calc(var(--cols) * 24px));
+  flex: none;
+  container-type: inline-size;
+  user-select: none;
+  touch-action: manipulation;
+}
+.board-wrap.zoomed .board { width: calc(var(--cols) * 46px); min-width: calc(var(--cols) * 46px); margin: 0 auto; }
+.board-row { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); min-height: 0; }
+.cell { position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; background: transparent; display: grid; place-items: center; }
+.cell:focus-visible { outline-offset: -3px; z-index: 2; }
+.token { position: relative; z-index: 1; display: none; place-items: center; width: 86%; aspect-ratio: 1; border-radius: 50%; line-height: 1; }
+.has-piece .token, .has-stone .token { display: grid; }
+.anim-drop { animation: drop 180ms ease-out; }
+.anim-flip { animation: flip 260ms ease-out; }
+@keyframes drop { from { transform: scale(1.35); opacity: 0.3; } }
+@keyframes flip { from { transform: rotateY(90deg); } }
+
+.token { font-weight: 800; font-family: "Noto Serif TC", "PMingLiU", serif; }
+.board-xiangqi .token, .board-darkchess .token { font-size: calc(100cqw / var(--cols) * 0.5); }
+.has-piece.red .token, .has-piece.black .token {
+  background: radial-gradient(circle at 35% 30%, #fbeac4, #dcb877);
+  box-shadow: 0 2px 0 #8a6232, 0 3px 6px rgb(0 0 0 / 0.45), inset 0 0 0 2px currentColor, inset 0 0 0 4px #f3dcae;
+}
+.has-piece.red .token { color: #b91c1c; }
+.has-piece.black .token { color: #111827; }
+
+/* 移動提示、最後一步、選取 */
+.cell.last::before { content: ""; position: absolute; inset: 6%; border: 2px dashed #38bdf8; border-radius: var(--radius-s); }
+.cell.selected .token { outline: 3px solid #22d3ee; outline-offset: 2px; transform: translateY(-2px); }
+.cell.target::after { content: ""; position: absolute; z-index: 2; width: 28%; aspect-ratio: 1; border-radius: 50%; background: rgb(34 211 238 / 0.85); box-shadow: 0 0 0 2px rgb(0 0 0 / 0.35); pointer-events: none; }
+.cell.target.has-piece::after { width: 90%; background: transparent; border: 3px solid #ef4444; }
+.cell.in-check .token { outline: 3px solid var(--error); outline-offset: 2px; animation: pulse 900ms ease-in-out infinite; }
+@keyframes pulse { 50% { outline-offset: 5px; } }
+
+/* 象棋 */
+.board-xiangqi { background: linear-gradient(135deg, #c99a5b, #a8763c); border: 3px solid #6b4423; border-radius: var(--radius-s); }
+.board-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.board-lines path { stroke: #3f2a10; stroke-width: 1.2; }
+.board-lines text { fill: #3f2a10; font-size: 5px; font-weight: 700; font-family: serif; letter-spacing: 1px; }
+
+/* 暗棋 */
+.board-darkchess { --cell-max: 84px; gap: 4px; padding: 6px; background: #4a1420; border-radius: var(--radius); }
+.board-darkchess .board-row { gap: 4px; }
+.board-darkchess .cell { background: #6e2233; border-radius: var(--radius-s); }
+.board-darkchess .facedown .token { background: radial-gradient(circle at 35% 30%, #a4441f, #6b240f); box-shadow: inset 0 0 0 3px #f59e0b, 0 3px 6px rgb(0 0 0 / 0.45); }
+.board-darkchess .facedown .token::after { content: ""; width: 38%; aspect-ratio: 1; border: 2px solid #fbbf24; transform: rotate(45deg); }
+
+/* 五子棋 */
+.board-gomoku { --cell-max: 44px; background: linear-gradient(135deg, #d9ab64, #bd8a44); border-radius: var(--radius-s); }
+.board-gomoku .cell {
+  background-image: linear-gradient(#5b3b12, #5b3b12), linear-gradient(#5b3b12, #5b3b12);
+  background-size: 100% 1px, 1px 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.board-gomoku .board-row:first-child .cell { background-size: 100% 1px, 1px 50%; background-position: center, center bottom; }
+.board-gomoku .board-row:last-child .cell { background-size: 100% 1px, 1px 50%; background-position: center, center top; }
+.board-gomoku .cell:first-child { background-size: 50% 1px, 1px 100%; background-position: right center, center; }
+.board-gomoku .cell:last-child { background-size: 50% 1px, 1px 100%; background-position: left center, center; }
+.has-stone.black .token { background: radial-gradient(circle at 33% 28%, #5b6472, #07090d 70%); box-shadow: 0 2px 4px rgb(0 0 0 / 0.55); }
+.has-stone.white .token { background: radial-gradient(circle at 33% 28%, #fff, #c9d1dd 80%); box-shadow: 0 2px 4px rgb(0 0 0 / 0.45); }
+.board-gomoku .cell.last::before { inset: auto; z-index: 2; width: 26%; aspect-ratio: 1; border: 0; border-radius: 50%; background: #ef4444; }
+.cell.winning .token { outline: 3px solid var(--error); animation: pulse 900ms ease-in-out infinite; }
+.cell.preview .token { display: grid; opacity: 0.6; outline: 2px dashed #111827; outline-offset: 1px; }
+.cell.preview-black .token { background: #111827; }
+.cell.preview-white .token { background: #fff; }
+
+/* 黑白棋 */
+.board-othello { --cell-max: 68px; gap: 2px; padding: 4px; background: #05382a; border-radius: var(--radius-s); }
+.board-othello .board-row { gap: 2px; }
+.board-othello .cell { background: #0f7a55; }
+.board-othello .cell.last::before { inset: 2px; }
+
+/* ───── 俄羅斯方塊 ───── */
+.tetris { display: flex; flex-direction: column; align-items: center; gap: var(--s2); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.tetris-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--s2); }
+.tetris-panes { display: flex; justify-content: center; align-items: flex-start; gap: var(--s3); width: 100%; }
+.tetris-pane { flex: 1 1 0; min-width: 0; max-width: 460px; --board-w: min(100cqw - 136px, (100dvh - 320px) / 2, 320px); container-type: inline-size; }
+.tetris-name { margin: 0; font-size: 0.9rem; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tetris-stats { display: flex; justify-content: center; gap: var(--s3); margin-bottom: var(--s1); }
+.tetris-stat { display: grid; justify-items: center; min-width: 4em; line-height: 1.25; }
+.tetris-stat span { font-size: 0.7rem; color: var(--muted); }
+.tetris-stat strong { font-variant-numeric: tabular-nums; }
+.tetris-field { display: flex; justify-content: center; align-items: flex-start; gap: var(--s2); }
+.tetris-side { display: grid; gap: var(--s1); justify-items: center; width: 60px; flex: none; font-size: 0.7rem; color: var(--muted); }
+.tetris-preview { width: 60px; height: 40px; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius-s); }
+.tetris-next { height: 160px; }
+.tetris-board-box { position: relative; width: max(140px, var(--board-w)); flex: none; }
+.tetris-canvas { display: block; width: 100%; aspect-ratio: 1 / 2; border: 2px solid var(--line); border-radius: var(--radius-s); touch-action: none; }
+.tetris-incoming { position: absolute; left: -5px; bottom: 0; width: 4px; max-height: 100%; background: var(--error); border-radius: 2px; }
+.tetris-countdown { position: absolute; inset: 0; display: grid; place-items: center; font-size: 4rem; font-weight: 800; color: #fff; text-shadow: 0 4px 16px #000; pointer-events: none; }
+.tetris-popup { position: absolute; inset: 34% 0 auto; text-align: center; font-weight: 800; color: #fff; text-shadow: 0 2px 8px #000; opacity: 0; pointer-events: none; }
+.tetris-popup.show { animation: popup 900ms ease-out; }
+.tetris-popup.strong { font-size: 1.6rem; color: #facc15; }
+@keyframes popup { 0% { opacity: 0; transform: scale(0.7); } 20%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-14px); } }
+
+/* 對手盤面（AI／連線）：窄螢幕縮小 */
+@media (max-width: 699px) {
+  .tetris-ai .tetris-pane.opponent, .tetris-online .tetris-pane.opponent { flex: 0 0 84px; }
+  .tetris-pane.opponent .tetris-side { display: none; }
+  .tetris-pane.opponent .tetris-board-box { width: 80px; }
+  .tetris-pane.opponent .tetris-stats { flex-direction: column; gap: 0; }
+  .tetris-pane.opponent .tetris-stat:last-child { display: none; }
+  .tetris-pane.opponent .tetris-countdown { font-size: 2rem; }
+  .tetris-pane.opponent .tetris-popup { font-size: 0.8rem; }
+  .tetris-ai .tetris-panes, .tetris-online .tetris-panes { gap: var(--s2); }
+}
+/* 窄的盤面欄位：保留／下一個改到盤面上方 */
+@container (max-width: 300px) {
+  .tetris-field { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; gap: var(--s1); }
+  .tetris-board-box { grid-column: 1 / -1; grid-row: 2; width: max(100px, min(100cqw - 8px, (100dvh - 380px) / 2)); }
+  .tetris-side { grid-row: 1; width: auto; }
+  .tetris-preview, .tetris-next { width: 48px; height: 32px; }
+  .tetris-next { object-fit: cover; object-position: top; }
+}
+
+.tetris-pads { display: flex; justify-content: center; gap: var(--s4); width: 100%; }
+.tetris-pads.desktop { display: none; }
+.tetris-pad { flex: 1; max-width: 420px; text-align: center; }
+.tetris-pad p { margin: 0 0 var(--s1); font-size: 0.8rem; }
+.pad-row { display: flex; gap: var(--s2); margin-bottom: var(--s2); }
+.pad-btn { display: flex; flex: 1; align-items: center; justify-content: center; gap: var(--s2); min-width: 0; min-height: 52px; padding: 0; background: var(--overlay); border: 1px solid var(--line); border-radius: var(--radius); touch-action: none; -webkit-user-select: none; user-select: none; }
+.pad-btn .icon { width: 1.6rem; height: 1.6rem; }
+.pad-btn.accent { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.pad-btn:active { transform: scale(0.95); }
+.tetris-local .tetris-pads { gap: var(--s2); }
+.tetris-local .pad-row { flex-wrap: wrap; gap: var(--s1); }
+.tetris-local .pad-btn { flex: 1 0 44px; min-height: 44px; }
+.tetris-local .pad-btn.wide span { display: none; }
+
+/* 橫向手機：按鍵放右側 */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .tetris { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); align-items: center; }
+  .tetris-toolbar { grid-column: 1 / -1; }
+  .tetris-pane { --board-w: min(100cqw - 136px, (100dvh - 130px) / 2); }
+  .keyboard-hint { display: none; }
+}
+
+/* ───── 踩地雷 ───── */
+.mines { display: flex; flex-direction: column; align-items: center; }
+.mine-hud { display: flex; gap: var(--s5); }
+.mine-stat { display: grid; justify-items: center; line-height: 1.3; }
+.mine-stat span { font-size: 0.75rem; color: var(--muted); }
+.mine-stat strong { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.mine-scroller { width: 100%; max-height: calc(100dvh - 300px); min-height: 240px; overflow: auto; overscroll-behavior: contain; padding: var(--s1); }
+.mine-grid { width: max-content; margin: 0 auto; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.mine-row { display: flex; }
+.mine-cell {
+  display: grid;
+  place-items: center;
+  width: var(--cell, 36px);
+  height: var(--cell, 36px);
+  flex: none;
+  padding: 0;
+  border: 1px solid #0b1730;
+  border-radius: 4px;
+  background: linear-gradient(150deg, #47699e, #2d4a78);
+  color: #fff;
+  font-size: calc(var(--cell, 36px) * 0.55);
+  font-weight: 800;
+  touch-action: manipulation;
+}
+.mine-cell .icon { width: 62%; height: 62%; }
+.mine-cell.open { background: #101b30; border-color: #22314d; animation: drop 120ms ease-out; }
+.mine-cell.flag { color: #fdba74; }
+.mine-cell.flag .icon { animation: drop 180ms ease-out; }
+.mine-cell.wrong { background: #7f1d1d; }
+.mine-cell.mine { color: #fecaca; background: #3b1620; }
+.mine-cell.exploded { background: var(--error); color: #fff; }
+.mine-grid.boom { animation: shake 320ms ease-out; }
+@keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+.n1 { color: #60a5fa; }
+.n2 { color: #4ade80; }
+.n3 { color: #fb923c; }
+.n4 { color: #c084fc; }
+.n5 { color: #f87171; }
+.n6 { color: #2dd4bf; }
+.n7 { color: #facc15; }
+.n8 { color: #e2e8f0; }
+
+@media (pointer: coarse) { .keyboard-hint { font-size: 0.8rem; text-align: center; } }
+
+/* 同機雙人的窄螢幕：統計列與按鍵縮小 */
+@container (max-width: 200px) {
+  .tetris-stats { gap: var(--s1); }
+  .tetris-stat { min-width: 0; flex: 1; font-size: 0.85rem; }
+  .tetris-side:first-child, .tetris-side:last-child { font-size: 0.65rem; }
+}
+@media (max-width: 480px) {
+  .tetris-local .keyboard-hint, .tetris-local .tetris-toolbar .muted { font-size: 0.75rem; }
+  .tetris-local .tetris-pad p { display: none; }
+  .tetris-local .tetris-board-box { width: min(100cqw - 4px, (100dvh - 420px) / 2); min-width: 90px; }
+}

@@ -1,151 +1,181 @@
 /**
- * Cloudflare Workers 版伺服器：靜態網頁 + 線上對戰 WebSocket。
- * 訊息格式與 server/index.js（Node 版）相同，前端不需區分。
+ * Cloudflare Workers 版伺服器。
+ * 一個房間一個 Durable Object 實例（以房號命名），房間邏輯與 Node 版共用。
+ * 類別名稱沿用 Lobby，因此不需要新的 migration。
  */
 import { DurableObject } from 'cloudflare:workers';
+import { Room } from '../server/room-core.js';
+import {
+  createBucket, isRoomCode, normalizeRoomCode, parseMessage, randomRoomCode, MAX_MESSAGE_BYTES,
+} from '../shared/protocol.js';
 
-const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function originAllowed(request) {
+  const origin = request.headers.get('Origin');
+  if (!origin) return true;
+  try {
+    const url = new URL(origin);
+    return url.host === new URL(request.url).host || ['localhost', '127.0.0.1'].includes(url.hostname);
+  } catch {
+    return false;
+  }
+}
 
 export default {
   async fetch(request, env) {
+    const url = new URL(request.url);
     if (request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
-      // 所有房間都在同一個 Durable Object，房間代碼才能跨連線找到彼此
-      return env.LOBBY.get(env.LOBBY.idFromName('lobby')).fetch(request);
+      if (!originAllowed(request)) return new Response('Forbidden', { status: 403 });
+      const creating = url.searchParams.get('create') === '1';
+      let code = normalizeRoomCode(url.searchParams.get('room'));
+      if (!creating && !isRoomCode(code)) return new Response('Bad room code', { status: 400 });
+      // 建房時抽房號；撞到使用中的房間就重抽
+      for (let attempt = 0; attempt < 5; attempt++) {
+        if (creating) code = randomRoomCode();
+        const target = new URL(url);
+        target.searchParams.set('room', code);
+        const response = await env.LOBBY.get(env.LOBBY.idFromName(code)).fetch(new Request(target, request));
+        if (response.status !== 409 || !creating) return response;
+      }
+      return new Response('Busy', { status: 503 });
     }
-    if (new URL(request.url).pathname === '/health') {
-      return Response.json({ ok: true });
-    }
+    if (url.pathname === '/health') return Response.json({ ok: true });
     return env.ASSETS.fetch(request);
   },
 };
 
-function send(ws, type, payload = {}) {
+const send = (ws, msg) => {
   try {
-    ws.send(JSON.stringify({ type, ...payload }));
+    ws.send(JSON.stringify(msg));
   } catch {
     // 連線已關閉
   }
-}
+};
 
 /**
- * 使用 WebSocket Hibernation：閒置時物件可從記憶體卸載，
- * 因此房間資訊不放在記憶體變數，而是附在每條連線上。
- * attachment: { roomId, playerIndex, ready }
+ * WebSocket Hibernation：閒置時物件會從記憶體卸載。
+ * 房間狀態存於 storage，座位資訊附在各連線上。
  */
 export class Lobby extends DurableObject {
-  async fetch() {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.room = null;
+    this.buckets = new WeakMap();
+    ctx.blockConcurrencyWhile(async () => {
+      this.room = new Room((await ctx.storage.get('room')) || null);
+    });
+    // 心跳由執行環境自動回覆，不喚醒物件
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'));
+  }
+
+  async fetch(request) {
+    const params = new URL(request.url).searchParams;
+    if (params.get('create') === '1' && this.room.data) return new Response('Code taken', { status: 409 });
+    // 同一房間最多同時 6 條連線（含尚未入座）
+    if (this.ctx.getWebSockets().length >= 6) return new Response('Too many connections', { status: 429 });
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ code: params.get('room'), seat: null, failures: 0 });
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  members(roomId) {
-    return this.ctx
-      .getWebSockets()
-      .filter((ws) => ws.deserializeAttachment()?.roomId === roomId);
+  socketFor(seat) {
+    return this.ctx.getWebSockets().find((ws) => ws.deserializeAttachment()?.seat === seat);
   }
 
-  peerOf(ws, roomId) {
-    return this.members(roomId).find((other) => other !== ws) || null;
-  }
-
-  createRoomId() {
-    let id;
-    do {
-      id = '';
-      for (let i = 0; i < 6; i++) {
-        id += ROOM_CHARS[Math.floor(Math.random() * ROOM_CHARS.length)];
+  deliver(out, sender) {
+    for (const { to, msg } of out) {
+      if (to === null) send(sender, msg);
+      else if (to === 'all') {
+        for (const ws of this.ctx.getWebSockets()) {
+          if (ws.deserializeAttachment()?.seat !== null) send(ws, msg);
+        }
+      } else {
+        const ws = this.socketFor(to);
+        if (ws) send(ws, msg);
       }
-    } while (this.members(id).length);
-    return id;
-  }
-
-  /** 離開目前房間；房間隨之解散並通知對手。 */
-  leaveRoom(ws) {
-    const meta = ws.deserializeAttachment();
-    if (!meta) return;
-    ws.serializeAttachment(null);
-    for (const other of this.members(meta.roomId)) {
-      if (other === ws) continue;
-      other.serializeAttachment(null);
-      send(other, 'opponentLeft', { message: '對手已離開對戰' });
     }
   }
 
-  webSocketMessage(ws, raw) {
-    let msg;
-    try {
-      msg = JSON.parse(typeof raw === 'string' ? raw : new TextDecoder().decode(raw));
-    } catch {
-      send(ws, 'error', { message: '無效的訊息格式' });
+  /** 有變動才寫入，並設定下一次鬧鐘 */
+  async persist() {
+    if (!this.room.dirty) return;
+    this.room.dirty = false;
+    if (!this.room.data) {
+      for (const ws of this.ctx.getWebSockets()) {
+        const meta = ws.deserializeAttachment();
+        if (meta) ws.serializeAttachment({ ...meta, seat: null });
+      }
+      await this.ctx.storage.deleteAlarm();
+      await this.ctx.storage.deleteAll();
+      return;
+    }
+    await this.ctx.storage.put('room', this.room.data);
+    const next = this.room.nextDeadline();
+    const current = await this.ctx.storage.getAlarm();
+    // 較晚的期限留待鬧鐘觸發時再重設，減少寫入
+    if (current === null || next < current) await this.ctx.storage.setAlarm(next);
+  }
+
+  async webSocketMessage(ws, raw) {
+    const meta = ws.deserializeAttachment();
+    if (!meta) return;
+    let allow = this.buckets.get(ws);
+    if (!allow) this.buckets.set(ws, (allow = createBucket()));
+    if (!allow()) {
+      send(ws, { type: 'error', code: 'rate-limit', message: '操作太頻繁，請稍候' });
+      return;
+    }
+    const msg = typeof raw === 'string' && raw.length <= MAX_MESSAGE_BYTES ? parseMessage(raw) : null;
+    if (!msg) {
+      send(ws, { type: 'error', code: 'bad-message', message: '無效的訊息格式' });
       return;
     }
 
-    const meta = ws.deserializeAttachment();
-
-    switch (msg?.type) {
-      case 'create': {
-        this.leaveRoom(ws);
-        const roomId = this.createRoomId();
-        ws.serializeAttachment({ roomId, playerIndex: 0, ready: false });
-        send(ws, 'created', { roomId, playerIndex: 0 });
-        break;
+    if (meta.seat === null) {
+      const { seat, out } = this.room.enter(msg, meta.code);
+      if (seat === null) {
+        this.deliver(out, ws);
+        const failures = meta.failures + 1;
+        ws.serializeAttachment({ ...meta, failures });
+        if (failures >= 5) ws.close(1008, 'too many attempts');
+        return;
       }
-
-      case 'join': {
-        this.leaveRoom(ws);
-        const roomId = String(msg.roomId || '').toUpperCase().trim();
-        const members = roomId ? this.members(roomId) : [];
-        if (!members.length) {
-          send(ws, 'error', { message: '找不到房間，請確認房間代碼' });
-          return;
-        }
-        if (members.length >= 2) {
-          send(ws, 'error', { message: '房間已滿' });
-          return;
-        }
-        ws.serializeAttachment({ roomId, playerIndex: 1, ready: false });
-        send(ws, 'joined', { roomId, playerIndex: 1 });
-        send(members[0], 'opponentJoined', { message: '對手已加入！' });
-        break;
+      const previous = this.socketFor(seat);
+      if (previous && previous !== ws) {
+        previous.serializeAttachment({ ...previous.deserializeAttachment(), seat: null });
+        previous.close(4000, 'replaced');
       }
-
-      case 'ready': {
-        const peer = meta && this.peerOf(ws, meta.roomId);
-        if (!peer) {
-          send(ws, 'error', { message: '尚無對手加入' });
-          return;
-        }
-        const peerMeta = peer.deserializeAttachment();
-        if (peerMeta.ready) {
-          const startAt = Date.now() + 3500;
-          ws.serializeAttachment({ ...meta, ready: false });
-          peer.serializeAttachment({ ...peerMeta, ready: false });
-          send(ws, 'gameStart', { startAt });
-          send(peer, 'gameStart', { startAt });
-        } else {
-          ws.serializeAttachment({ ...meta, ready: true });
-          send(peer, 'opponentReady');
-        }
-        break;
-      }
-
-      case 'game':
-      case 'gameOver': {
-        const peer = meta && this.peerOf(ws, meta.roomId);
-        if (!peer) return;
-        const body = msg.type === 'game' ? { payload: msg.payload } : { reason: msg.reason };
-        send(peer, msg.type, { from: meta.playerIndex, ...body });
-        break;
-      }
-
-      default:
-        send(ws, 'error', { message: '未知的訊息類型' });
+      ws.serializeAttachment({ ...meta, seat });
+      this.deliver(out, ws);
+    } else {
+      const out = this.room.handle(meta.seat, msg);
+      this.deliver(out, ws);
+      if (msg.type === 'leave') ws.serializeAttachment({ ...meta, seat: null });
     }
+    await this.persist();
   }
 
-  webSocketClose(ws) {
-    this.leaveRoom(ws);
+  async alarm() {
+    this.deliver(this.room.tick());
+    this.room.dirty = false;
+    if (!this.room.data) {
+      await this.ctx.storage.deleteAll();
+      return;
+    }
+    await this.ctx.storage.put('room', this.room.data);
+    await this.ctx.storage.setAlarm(Math.max(Date.now() + 1000, this.room.nextDeadline()));
+  }
+
+  async drop(ws) {
+    const meta = ws.deserializeAttachment();
+    if (!meta || meta.seat === null) return;
+    ws.serializeAttachment({ ...meta, seat: null });
+    this.deliver(this.room.disconnect(meta.seat));
+    await this.persist();
+  }
+
+  async webSocketClose(ws) {
+    await this.drop(ws);
     try {
       ws.close(1000);
     } catch {
@@ -153,7 +183,7 @@ export class Lobby extends DurableObject {
     }
   }
 
-  webSocketError(ws) {
-    this.leaveRoom(ws);
+  async webSocketError(ws) {
+    await this.drop(ws);
   }
 }

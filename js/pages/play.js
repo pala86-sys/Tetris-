@@ -1,0 +1,52 @@
+/** 本機對局（單人、AI、同機）：延遲載入遊戲模組並管理生命週期 */
+import { button, emptyState, loading } from '../components/ui.js';
+import { getGame } from '../core/registry.js';
+import { store } from '../core/storage.js';
+import { sanitizeSettings } from '../../shared/protocol.js';
+import { setHeader, navigate } from '../app.js';
+
+export function playPage(view, { id, params }) {
+  const game = getGame(id);
+  const mode = params.get('mode');
+  if (!game.modes.includes(mode) || mode === 'online') {
+    navigate(`#/g/${id}`);
+    return undefined;
+  }
+  const asked = params.get('difficulty');
+  const difficulty = game.difficulties.includes(asked) ? asked : id === 'minesweeper' ? 'easy' : 'normal';
+  const options = {
+    ...sanitizeSettings(id, { turnSeconds: Number(params.get('turn')), rule: params.get('rule'), allowUndo: params.get('undo') !== '0' }),
+    variant: ['marathon', 'sprint', 'timed'].includes(params.get('variant')) ? params.get('variant') : 'marathon',
+    rows: Number(params.get('rows')), cols: Number(params.get('cols')), mines: Number(params.get('mines')),
+  };
+
+  setHeader({ title: game.name, back: `#/g/${id}`, help: id, playing: true });
+  view.className = `page-play page-${id}`;
+  view.append(loading('遊戲載入中…'));
+
+  let instance = null;
+  let disposed = false;
+  game.load().then((module) => {
+    if (disposed) return;
+    view.replaceChildren();
+    instance = module.mount(view, {
+      game: id, mode, difficulty, options,
+      exit: () => navigate('#/'),
+    });
+    store.addRecent({
+      game: id, mode, difficulty: mode === 'ai' || id === 'minesweeper' ? difficulty : undefined,
+      href: `#/play/${id}?${params}`,
+    });
+  }).catch((error) => {
+    console.error(error);
+    if (disposed) return;
+    view.replaceChildren(emptyState('遊戲載入失敗', '請檢查網路後再試一次',
+      button('重試', { variant: 'primary', onClick: () => location.reload() })));
+  });
+
+  return () => {
+    disposed = true;
+    instance?.destroy();
+    document.body.removeAttribute('data-playing');
+  };
+}

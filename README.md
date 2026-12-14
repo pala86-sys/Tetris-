@@ -1,66 +1,86 @@
-# 俄羅斯方塊 Tetris
+# 經典遊戲競技場 Game Arena 2.0
 
-支援單人、本地雙人、AI 對戰與**線上對戰**的瀏覽器俄羅斯方塊。
+經典遊戲，好友開戰！俄羅斯方塊、一般象棋、暗棋、五子棋、黑白棋、踩地雷，支援單人、AI、同機雙人與好友連線，可安裝成 PWA 離線遊玩。
 
-## 本機遊玩
+原生 HTML／CSS／JavaScript（ES Modules），不需打包工具；伺服器可跑在 Cloudflare Workers 或本機 Node。
 
-```bash
-# 安裝依賴並啟動（網頁 + WebSocket 同一埠）
+| 遊戲 | 單人 | AI | 同機 | 好友連線 |
+|---|---|---|---|---|
+| 俄羅斯方塊 | 馬拉松／40 行／限時 | 簡單・普通・困難 | ✓ | ✓ |
+| 一般象棋 | | 簡單・普通・困難・專家 | ✓ | ✓ |
+| 暗棋 | | 簡單・普通・困難 | ✓ | ✓ |
+| 五子棋（自由／標準／禁手） | | 簡單・普通・困難 | ✓ | ✓ |
+| 黑白棋 | | 簡單・普通・困難・專家 | ✓ | ✓ |
+| 踩地雷 | 初級・中級・高級・自訂・每日 | | | |
+
+## 本機啟動
+
+需要 Node 20 以上。
+
+```powershell
 npm install
+```
+
+```powershell
 npm start
 ```
 
-瀏覽器開啟：**http://localhost:3001**
+開啟 http://localhost:3001（Windows 也可執行 `start.bat`）。同一區網的裝置可用 `http://電腦IP:3001` 連線，但非 HTTPS 環境沒有安裝與離線功能。
 
-或使用 `start.bat`（Windows）。
+以 Cloudflare 本機模擬器執行：`npm run cf:dev`（http://localhost:8787）。
 
----
+## 測試
+
+| 指令 | 內容 |
+|---|---|
+| `npm test` | 單元與 WebSocket 整合測試（`WS_URL=ws://localhost:8787` 可改測 wrangler dev） |
+| `npm run test:e2e` | 端到端測試（使用系統的 Microsoft Edge） |
+| `npm run test:load` | 本機 5／10／25／50 房負載（禁止對正式站執行） |
 
 ## 部署到 Cloudflare
 
-使用 **Cloudflare Workers**：靜態網頁由 Workers 提供，線上對戰由 Durable Object 處理，免費方案即可使用。請建立 **Workers** 專案，不要用 Pages（Pages 無法單獨執行線上對戰伺服器）。
+部署是**手動**的，推送到 GitHub 不會自動部署。
 
-### 方式 A：從電腦直接部署
+```powershell
+npm test
+```
 
-```bash
-npm install
-npx wrangler login     # 開啟瀏覽器登入 Cloudflare
+```powershell
 npm run cf:deploy
 ```
 
-完成後會顯示網址，例如 `https://tetris.你的子網域.workers.dev`。
+`wrangler` 會先執行 `scripts/build.js`，只把前端檔案輸出到 `dist/`。第一次使用需先 `npx wrangler login`。
 
-### 方式 B：連接 GitHub 自動部署
+部署後檢查：`/health` 回 `{"ok":true}`、首頁可開、兩台裝置能建房對戰。舊版頁面連到新伺服器時會提示重新整理。
 
-1. 先把程式推送到 GitHub
-2. Cloudflare 後台 → **Workers & Pages** → **Create** → 匯入 GitHub repo
-3. Worker 名稱填 `tetris`（需與 `wrangler.jsonc` 的 `name` 相同）
-4. **Build command** 留空，**Deploy command** 使用 `npx wrangler deploy`
+## 回滾
 
-之後每次推送到 `main` 就會自動部署。
+```powershell
+npx wrangler deployments list
+```
 
-遊玩線上對戰時，兩位玩家開同一個網址，**伺服器位址留空**即可。
+```powershell
+npx wrangler rollback
+```
 
-本機模擬 Cloudflare 環境：`npm run cf:dev`，開啟 http://localhost:8787
-
----
+本版沒有新增 Durable Object migration（沿用 `Lobby` 類別與 `v1`），可直接回滾到前一版。回滾會中斷進行中的連線。已安裝 Service Worker 的使用者，下次開啟時會看到「有新版本可用」。
 
 ## 專案結構
 
 ```
-Tetris/
-├── index.html          # 遊戲頁面
-├── css/ js/            # 前端
-├── server/index.js     # HTTP + WebSocket 伺服器（本機遊玩用）
-├── worker/index.js     # Cloudflare 版伺服器（訊息格式需與 server/ 同步）
-├── scripts/build.js    # 產生 dist/ 供 Cloudflare 發佈
-├── wrangler.jsonc      # Cloudflare 部署設定
-├── package.json        # 指令與依賴
-└── start.bat           # Windows 本機啟動
+index.html  manifest.webmanifest  sw.js   單一外殼與 PWA
+css/        設計代幣、版面、元件、遊戲樣式
+js/         app（路由）、pages、components、core、games、ai、multiplayer
+shared/     規則與協議（瀏覽器、Node、Workers 共用）
+server/     room-core.js（房間邏輯）、index.js（Node）
+worker/     index.js（Cloudflare：一房一個 Durable Object）
+scripts/    build、Service Worker 清單、圖示產生
+tests/      unit、integration、e2e、load
+docs/       稽核、架構、測試、進度、變更紀錄
 ```
 
-## 操作
+## 操作（俄羅斯方塊）
 
-**玩家 1：** ← → 移動 · ↑ 旋轉 · ↓ 軟降 · 空白 硬降 · C 保留  
-
-線上對戰僅需玩家 1 按鍵（對手在遠端操作）。
+玩家 1：← → 移動、↑／X 順時針、Z 逆時針、↓ 軟降、空白硬降、C 保留、P／Esc 暫停。
+同機玩家 2：A D 移動、W 順時針、Q 逆時針、S 軟降、F 硬降、E 保留。
+手機可選虛擬按鍵或手勢（設定頁）。

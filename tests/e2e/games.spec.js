@@ -1,0 +1,135 @@
+import { test, expect } from '@playwright/test';
+
+const errors = new WeakMap();
+test.beforeEach(({ page }) => {
+  const list = [];
+  errors.set(page, list);
+  page.on('pageerror', (e) => list.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && list.push(m.text()));
+});
+test.afterEach(({ page }) => expect(errors.get(page)).toEqual([]));
+
+const cell = (page, r, c) => page.locator(`.cell[data-r="${r}"][data-c="${c}"]`);
+const records = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('gameArena')).records);
+
+test('大廳分類、收藏與最近遊玩', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.game-card')).toHaveCount(6);
+  await page.getByRole('radio', { name: '單人挑戰' }).click();
+  await expect(page.locator('.game-card')).toHaveCount(2);
+  await page.getByRole('radio', { name: '我的收藏' }).click();
+  await expect(page.getByText('還沒有收藏')).toBeVisible();
+  await page.getByRole('radio', { name: '全部' }).click();
+  await page.getByRole('button', { name: '收藏暗棋' }).click();
+  await page.reload();
+  await expect(page.getByRole('button', { name: '收藏暗棋' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('最近遊玩')).toHaveCount(0);
+});
+
+test('象棋同機：走棋、回放、悔棋、認輸、結算', async ({ page }) => {
+  await page.goto('/#/play/xiangqi?mode=local&undo=1');
+  await cell(page, 7, 1).click();
+  await expect(page.locator('.cell.target').first()).toBeVisible();
+  await cell(page, 7, 4).click();
+  await expect(page.locator('.status-line')).toHaveText('輪到黑方');
+  await expect(page.locator('.move-list li')).toHaveCount(1);
+  await page.getByRole('button', { name: '第一步' }).click();
+  await expect(page.locator('.status-line')).toContainText('回放中');
+  await page.getByRole('button', { name: '回到目前' }).click();
+  await page.getByRole('button', { name: '悔棋' }).click();
+  await expect(page.locator('.status-line')).toHaveText('輪到紅方');
+  await cell(page, 7, 1).click();
+  await cell(page, 7, 4).click();
+  await page.getByRole('button', { name: '認輸' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: '認輸' }).click();
+  await expect(page.getByRole('dialog')).toContainText('紅方獲勝');
+  await expect.poll(() => records(page).then((r) => r.length)).toBe(1);
+});
+
+test('五子棋同機下到五連', async ({ page }) => {
+  await page.goto('/#/play/gomoku?mode=local&rule=free');
+  for (let i = 0; i < 5; i++) {
+    await cell(page, 7, i).click();
+    if (i < 4) await cell(page, 8, i).click();
+  }
+  await expect(page.getByRole('dialog')).toContainText('黑方獲勝');
+  await page.getByRole('dialog').getByRole('button', { name: '再玩一次' }).click();
+  await expect(page.locator('.has-stone')).toHaveCount(0);
+});
+
+for (const game of ['xiangqi', 'darkchess', 'gomoku', 'othello']) {
+  test(`${game}：AI 會回應玩家的走步`, async ({ page }) => {
+    await page.goto(`/#/play/${game}?mode=ai&difficulty=normal`);
+    if (game === 'xiangqi') { await cell(page, 7, 1).click(); await cell(page, 7, 4).click(); }
+    if (game === 'darkchess') { await cell(page, 0, 0).click(); await cell(page, 0, 0).click(); }
+    if (game === 'gomoku') await cell(page, 7, 7).click();
+    if (game === 'othello') await cell(page, 2, 3).click();
+    await expect(page.locator('.status-line')).toContainText('輪到你了', { timeout: 15_000 });
+    await expect(page.locator('.cell.last').first()).toBeVisible();
+  });
+}
+
+test('俄羅斯方塊：倒數期間不接受操作，硬降到頂後結算，再玩一次', async ({ page }) => {
+  await page.goto('/#/play/tetris?mode=solo&variant=marathon');
+  await expect(page.locator('.tetris-countdown')).not.toHaveText('');
+  await page.keyboard.press('Space');
+  await expect(page.locator('.tetris-stat strong').first()).toHaveText('0');
+  await expect(page.locator('.tetris-countdown')).toHaveText('', { timeout: 6000 });
+  await page.keyboard.press('c');
+  for (let i = 0; i < 40; i++) await page.keyboard.press('Space');
+  await expect(page.getByRole('dialog')).toContainText('遊戲結束');
+  expect((await records(page))[0].game).toBe('tetris');
+  await page.getByRole('dialog').getByRole('button', { name: '再玩一次' }).click();
+  await expect(page.locator('.tetris-countdown')).not.toHaveText('');
+});
+
+test('俄羅斯方塊：暫停時不下落，離開後停止', async ({ page }) => {
+  await page.goto('/#/play/tetris?mode=solo');
+  await expect(page.locator('.tetris-countdown')).not.toHaveText('');
+  await expect(page.locator('.tetris-countdown')).toHaveText('', { timeout: 6000 });
+  await page.keyboard.press('p');
+  await expect(page.getByRole('dialog')).toContainText('已暫停');
+  await page.getByRole('dialog').getByRole('button', { name: '返回大廳' }).click();
+  await expect(page.locator('.game-card')).toHaveCount(6);
+  await page.keyboard.press('Space');
+});
+
+test('踩地雷：翻開、插旗、踩雷或通關會結算', async ({ page }) => {
+  await page.goto('/#/play/minesweeper?mode=solo&difficulty=easy');
+  await page.locator('.mine-cell[data-i="40"]').click();
+  await expect(page.locator('.mine-cell.open').first()).toBeVisible();
+  const hidden = page.locator('.mine-cell:not(.open)').first();
+  await hidden.click({ button: 'right' });
+  await expect(page.locator('.mine-stat strong').first()).toHaveText('9');
+  await hidden.click({ button: 'right' });
+  for (let i = 0; i < 81; i++) {
+    if (await page.getByRole('dialog').count()) break;
+    const target = page.locator(`.mine-cell[data-i="${i}"]:not(.open):not(.flag)`);
+    if (await target.count()) await target.click({ timeout: 1000 }).catch(() => {});
+  }
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
+
+test('踩地雷每日盤面重新整理後相同', async ({ page }) => {
+  await page.goto('/#/play/minesweeper?mode=solo&difficulty=daily');
+  const snapshot = () => page.locator('.mine-grid').innerText();
+  const first = await snapshot();
+  await page.reload();
+  await expect.poll(snapshot).toBe(first);
+});
+
+test('設定保存：主題、暱稱', async ({ page }) => {
+  await page.goto('/#/settings');
+  await page.getByRole('radio', { name: '極簡淺色' }).click();
+  await page.getByLabel('暱稱').fill('測試<b>玩家');
+  await page.getByLabel('暱稱').blur();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.getByLabel('暱稱')).toHaveValue('測試b玩家');
+});
+
+test('無效邀請連結回到大廳並提示', async ({ page }) => {
+  await page.goto('/?game=tetris&room=<script>');
+  await expect(page.getByText('邀請連結無效')).toBeVisible();
+  await expect(page.locator('.game-card')).toHaveCount(6);
+});

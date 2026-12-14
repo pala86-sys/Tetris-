@@ -1,0 +1,133 @@
+import { test, expect } from '@playwright/test';
+
+async function player(browser, errors, options = {}) {
+  const context = await browser.newContext(options);
+  const page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  return page;
+}
+
+const cell = (page, r, c) => page.locator(`.cell[data-r="${r}"][data-c="${c}"]`);
+
+/** 房主建房，客人用邀請連結加入並準備，房主開始 */
+async function match(browser, game, errors, guestOptions) {
+  const host = await player(browser, errors);
+  const guest = await player(browser, errors, guestOptions);
+  await host.goto(`/#/g/${game}`);
+  await host.getByRole('button', { name: '建立房間' }).click();
+  await expect(host.locator('.room-code')).toBeVisible();
+  const code = (await host.locator('.room-code').innerText()).trim();
+  await guest.goto(`/?game=${game}&room=${code}`);
+  await expect(guest.locator('.room-code')).toHaveText(code);
+  await expect(host.getByRole('button', { name: '開始遊戲' })).toBeDisabled();
+  await guest.getByRole('button', { name: '我準備好了' }).click();
+  await host.getByRole('button', { name: '開始遊戲' }).click();
+  return { host, guest, code };
+}
+
+test('五子棋：雙方同步到結算（含獲勝的最後一手），再戰', async ({ browser }) => {
+  const errors = [];
+  const { host, guest } = await match(browser, 'gomoku', errors);
+  for (let i = 0; i < 5; i++) {
+    await expect(host.locator('.status-line')).toHaveText('輪到你了');
+    await cell(host, 7, i).click();
+    if (i < 4) {
+      await expect(guest.locator('.status-line')).toHaveText('輪到你了');
+      await cell(guest, 8, i).click();
+    }
+  }
+  await expect(host.getByRole('dialog')).toContainText('你獲勝了');
+  await expect(guest.getByRole('dialog')).toContainText('你落敗了');
+  await expect(guest.locator('.has-stone')).toHaveCount(9);
+  await host.getByRole('dialog').getByRole('button', { name: '再戰一局' }).click();
+  await guest.getByRole('dialog').getByRole('button', { name: '接受再戰' }).click();
+  await expect(host.locator('.has-stone')).toHaveCount(0);
+  await expect(host.getByRole('dialog')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('暗棋：客人端收不到未翻開棋子的身分', async ({ browser }) => {
+  const errors = [];
+  const frames = [];
+  const host = await player(browser, errors);
+  host.on('websocket', (ws) => ws.on('framereceived', (f) => frames.push(f.payload)));
+  await host.goto('/#/g/darkchess');
+  await host.getByRole('button', { name: '建立房間' }).click();
+  const code = (await host.locator('.room-code').innerText()).trim();
+  const guest = await player(browser, errors);
+  await guest.goto(`/#/room/${code}?game=darkchess`);
+  await guest.getByRole('button', { name: '我準備好了' }).click();
+  await host.getByRole('button', { name: '開始遊戲' }).click();
+  await cell(host, 0, 0).click();
+  await cell(host, 0, 0).click();
+  await expect(guest.locator('.status-line')).toHaveText('輪到你了');
+  const received = () => frames.map((f) => JSON.parse(f)).filter((m) => m.type === 'state');
+  await expect.poll(() => received().length).toBeGreaterThan(1);
+  const states = received();
+  for (const { state } of states) {
+    for (const piece of state.board.flat()) if (piece && !piece.revealed) expect(piece).toEqual({ revealed: false });
+  }
+  expect(errors).toEqual([]);
+});
+
+test('象棋：重新整理後恢復座位與盤面', async ({ browser }) => {
+  const errors = [];
+  const { host, guest } = await match(browser, 'xiangqi', errors);
+  await cell(host, 7, 1).click();
+  await cell(host, 7, 4).click();
+  await expect(guest.locator('.status-line')).toHaveText('輪到你了');
+  await guest.reload();
+  await expect(guest.locator('.status-line')).toHaveText('輪到你了');
+  await expect(guest.locator('.move-list, .board')).toHaveCount(2);
+  await expect(guest.locator('.cell.last')).toHaveCount(2);
+  expect(errors).toEqual([]);
+});
+
+test('黑白棋手機客人：快捷訊息、悔棋需同意、中途離開', async ({ browser }) => {
+  const errors = [];
+  const { host, guest } = await match(browser, 'othello', errors, { viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true });
+  await cell(host, 2, 3).click();
+  await expect(guest.locator('.status-line')).toHaveText('輪到你了');
+  await guest.getByRole('button', { name: '你好！' }).click();
+  await expect(host.getByText(/：你好！/)).toBeVisible();
+  await host.getByRole('button', { name: '悔棋' }).click();
+  await guest.getByRole('dialog').getByRole('button', { name: '同意' }).click();
+  await expect(host.locator('.has-stone')).toHaveCount(4);
+  await guest.getByRole('button', { name: '返回' }).click();
+  await expect(host.getByRole('button', { name: '開始遊戲' })).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+test('俄羅斯方塊：雙方盤面同步、到頂結算、再戰', async ({ browser }) => {
+  const errors = [];
+  const { host, guest } = await match(browser, 'tetris', errors);
+  for (const page of [host, guest]) await expect(page.locator('.tetris-countdown').first()).not.toHaveText('');
+  for (const page of [host, guest]) await expect(page.locator('.tetris-countdown').first()).toHaveText('', { timeout: 8000 });
+  for (let i = 0; i < 40; i++) await host.keyboard.press('Space');
+  await expect(host.getByRole('dialog')).toContainText('你落敗了');
+  await expect(guest.getByRole('dialog')).toContainText('你獲勝了');
+  await guest.getByRole('dialog').getByRole('button', { name: '再戰一局' }).click();
+  await host.getByRole('dialog').getByRole('button', { name: '再戰一局' }).click();
+  await expect(host.getByRole('dialog')).toHaveCount(0);
+  await expect(guest.getByRole('dialog')).toHaveCount(0);
+  await expect(host.locator('.tetris-countdown').first()).not.toHaveText('');
+  expect(errors).toEqual([]);
+});
+
+test('用代碼加入會導向正確遊戲；遊戲不符的邀請不會誤入', async ({ browser }) => {
+  const errors = [];
+  const host = await player(browser, errors);
+  await host.goto('/#/g/xiangqi');
+  await host.getByRole('button', { name: '建立房間' }).click();
+  const code = (await host.locator('.room-code').innerText()).trim();
+  const wrong = await player(browser, errors);
+  await wrong.goto(`/#/room/${code}?game=gomoku`);
+  await expect(wrong.getByText('遊戲不符')).toBeVisible();
+  const byCode = await player(browser, errors);
+  await byCode.goto('/#/friends');
+  await byCode.getByLabel('房間代碼').fill(code.toLowerCase());
+  await byCode.getByRole('button', { name: '加入' }).click();
+  await expect(byCode.getByRole('heading', { name: '一般象棋' })).toBeVisible();
+  expect(errors).toEqual([]);
+});

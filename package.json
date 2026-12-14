@@ -7,7 +7,12 @@
     "start": "node server/index.js",
     "dev": "node server/index.js",
     "cf:dev": "wrangler dev",
-    "cf:deploy": "wrangler deploy"
+    "cf:deploy": "wrangler deploy",
+    "build": "node scripts/build.js",
+    "icons": "node scripts/make-icons.js",
+    "test": "node --test \"tests/unit/*.test.js\" \"tests/integration/*.test.js\"",
+    "test:e2e": "playwright test -c tests/e2e/playwright.config.js",
+    "test:load": "node tests/load/rooms.js"
   },
   "engines": {
     "node": ">=20"
@@ -16,6 +21,7 @@
     "ws": "^8.18.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "wrangler": "^4.173.1"
   }
 }

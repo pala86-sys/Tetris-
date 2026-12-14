@@ -1,0 +1,102 @@
+/* 設計代幣：深色電競為預設 */
+:root {
+  --bg: #080d18;
+  --bg-2: #0f172a;
+  --card: #162033;
+  --overlay: #1e293b;
+  --accent: #22d3ee;
+  --accent-2: #8b5cf6;
+  --on-accent: #06121a;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --line: #263449;
+  --ok: #22c55e;
+  --warn: #f59e0b;
+  --error: #ef4444;
+
+  --radius-s: 8px;
+  --radius: 14px;
+  --radius-l: 20px;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --shadow: 0 8px 24px rgb(0 0 0 / 0.32);
+  --speed: 160ms;
+  --font: system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --tap: 44px;
+  --topbar: 56px;
+  --navbar: 60px;
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --bg: #f5f7fa;
+  --bg-2: #ffffff;
+  --card: #ffffff;
+  --overlay: #ffffff;
+  --accent: #0e7490;
+  --accent-2: #6d28d9;
+  --on-accent: #ffffff;
+  --text: #0f172a;
+  --muted: #475569;
+  --line: #d3dae6;
+  --ok: #15803d;
+  --warn: #92400e;
+  --error: #b91c1c;
+  --shadow: 0 6px 18px rgb(15 23 42 / 0.12);
+  color-scheme: light;
+}
+
+:root[data-theme="arcade"] {
+  --bg: #120a1f;
+  --bg-2: #1c1030;
+  --card: #261642;
+  --overlay: #321d55;
+  --accent: #facc15;
+  --accent-2: #f472b6;
+  --on-accent: #241200;
+  --text: #fff7ed;
+  --muted: #c4b5d8;
+  --line: #4c2f78;
+  --radius-s: 4px;
+  --radius: 6px;
+  --radius-l: 10px;
+}
+
+:root[data-theme="eyecare"] {
+  --bg: #1b1a14;
+  --bg-2: #23221a;
+  --card: #2b2a20;
+  --overlay: #353327;
+  --accent: #a3c585;
+  --accent-2: #d9a566;
+  --on-accent: #16210d;
+  --text: #ece6d2;
+  --muted: #b3ac94;
+  --line: #48452f;
+}
+
+:root[data-contrast="high"] {
+  --line: #94a3b8;
+  --muted: var(--text);
+}
+:root[data-theme="dark"][data-contrast="high"] {
+  --bg: #000;
+  --bg-2: #000;
+  --card: #0a0f1c;
+}
+
+:root[data-text="large"] { font-size: 112.5%; }
+:root[data-text="xlarge"] { font-size: 125%; }
+
+:root[data-motion="reduce"] { --speed: 0ms; }
+:root[data-motion="reduce"] *,
+:root[data-motion="reduce"] *::before,
+:root[data-motion="reduce"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}

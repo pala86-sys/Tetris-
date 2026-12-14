@@ -9,8 +9,8 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    // 前端用同一網域的 "/" 建立 WebSocket，所以這個路徑要先經過 Worker
-    "run_worker_first": ["/", "/health"]
+    // 前端用同一網域的 "/ws" 建立 WebSocket，所以這個路徑要先經過 Worker
+    "run_worker_first": ["/ws", "/health"]
   },
   "durable_objects": {
     "bindings": [{ "name": "LOBBY", "class_name": "Lobby" }]

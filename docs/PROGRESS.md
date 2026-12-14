@@ -1,0 +1,26 @@
+# 進度
+
+## 狀態（2026-12-14）
+- [x] Phase 0 稽核、基準測試、文件
+- [x] Phase 1 設計系統、品牌、大廳、模式選擇、共用元件、響應式、結算
+- [x] Phase 2 Registry、Router、Storage、Settings、Audio、Theme、生命週期、共用協議
+- [x] Phase 3 房間、邀請、等待室、重連、再戰、伺服器驗證
+- [x] Phase 4 六款遊戲
+- [x] Phase 5 玩家資料、收藏、最近、戰績、本機排行、成就、每日挑戰、音效、主題
+- [x] Phase 6 PWA、離線、AI Worker、無障礙（自動化範圍）
+- [ ] Phase 7：回歸、安全、本機負載、文件、正式部署已完成；**實機驗證、Lighthouse 未做**
+
+2026-12-14 依使用者指示部署到正式站（版本 `0f68a4aa-eb43-42ca-b967-024ac77ad665`）。改版內容提交於本機分支 `arena-2.0`，尚未 push、未合併 `main`。`.claude/`、`Tetris.rar` 未納入版控。
+
+回滾到改版前（commit 843d1cd）：`npx wrangler rollback d9694af3-08b6-40b6-8d59-356dc4105404`
+
+## 尚未完成
+| 項目 | 原因 | 現況／替代 |
+|---|---|---|
+| 實機測試（S24+、iPhone、平板、實際安裝） | 沒有裝置 | Edge 模擬寬度與觸控 |
+| Lighthouse 分數 | 未安裝 Lighthouse | 以 Performance API 量測（見 TEST_PLAN） |
+| 好友排行、公開排行榜 | 沒有可驗證的成績來源，且需 D1／KV | 本機排行、個人最佳 |
+| 觀戰 | 依需求列為後續 | — |
+| 建房頻率限制（依 IP） | 需 Cloudflare Rate Limiting 綁定或 WAF 規則 | 每連線限速、失敗 5 次斷線、每房最多 6 條連線 |
+| 骨架屏 | 資源小、載入快 | 轉圈載入狀態 |
+| 預留遊戲（跳棋等） | 依需求不做 | Registry 可擴充 |
