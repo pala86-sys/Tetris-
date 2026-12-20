@@ -4,6 +4,7 @@
  * 狀態全部放在 this.data，可直接序列化保存。
  */
 import { RULESETS } from '../shared/rules/index.js';
+import { scoreCard, isComplete } from '../shared/rules/bowling.js';
 import {
   GAME_NAMES, PROTOCOL_VERSION, QUICK_MESSAGES, RECONNECT_GRACE_MS, ROOM_IDLE_MS, REALTIME_GAMES,
   sanitizeAvatar, sanitizeName, sanitizeSettings,
@@ -188,6 +189,7 @@ export class Room {
     d.status = 'playing';
     d.gameNo += 1;
     d.clawDone = null;
+    d.bowl = null;
     d.offer = null;
     d.history = [];
     d.players.forEach((p) => { p.ready = false; });
@@ -390,6 +392,23 @@ export class Room {
         if (!a || !b) return out;
         const winner = a.points !== b.points ? (a.points > b.points ? 0 : 1) : a.prizes !== b.prizes ? (a.prizes > b.prizes ? 0 : 1) : 'draw';
         return [...out, ...this.finish(winner, 'score')];
+      }
+
+      case 'bowling': {
+        if (d.game !== 'bowling' || d.status !== 'playing') return [];
+        // 伺服器自己用投球序列算分：序列必須符合規則，且只能接續自己已回報的投球
+        const card = scoreCard(payload.rolls);
+        if (!card || !['roll', 'done'].includes(payload.kind)) return reply('bad-message', '無效的成績');
+        d.bowl = d.bowl || [[], []];
+        const mine = d.bowl[seat];
+        if (payload.rolls.length < mine.length || mine.some((v, i) => v !== payload.rolls[i])) return reply('bad-message', '無效的成績');
+        if (payload.kind === 'done' && !card.complete) return reply('bad-message', '尚未打完');
+        if (isComplete(mine)) return [];
+        d.bowl[seat] = payload.rolls.slice();
+        const out = [{ to: peer, msg: { type: 'bowling', from: seat, payload: { kind: 'score', rolls: d.bowl[seat], total: card.total } } }];
+        if (!isComplete(d.bowl[0]) || !isComplete(d.bowl[1])) return out;
+        const [a, b] = d.bowl.map((r) => scoreCard(r).total);
+        return [...out, ...this.finish(a === b ? 'draw' : a > b ? 0 : 1, 'score')];
       }
 
       case 'leave':

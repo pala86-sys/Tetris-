@@ -332,3 +332,40 @@
   .claw-panel { width: min(100%, 420px); }
 }
 @media (prefers-reduced-motion: reduce) { .claw-popup.show { animation-duration: 0.01s; } }
+
+.bowl { display: flex; flex-direction: column; align-items: center; gap: var(--s2); width: 100%; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.bowl-cards { display: grid; gap: var(--s1); width: min(100%, 420px); }
+.bowl-card { padding: var(--s1) var(--s2); background: var(--card); border: 2px solid var(--line); border-radius: var(--radius-s); }
+.bowl-card.active { border-color: var(--accent); }
+.bowl-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 0.85rem; }
+.bowl-head span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.bowl-frames { display: grid; grid-template-columns: repeat(9, 1fr) 1.5fr; margin-top: 2px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.bowl-frame { display: grid; justify-items: stretch; min-width: 0; border-left: 1px solid var(--line); text-align: center; }
+.bowl-frame:first-child { border-left: 0; }
+.bowl-frame.now { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.bowl-marks { display: flex; justify-content: flex-end; border-bottom: 1px solid var(--line); font-size: 0.72rem; font-weight: 700; line-height: 1.5; }
+.bowl-marks span { flex: 1; min-width: 0; min-height: 1.1em; border-left: 1px solid var(--line); }
+.bowl-marks span:first-child { border-left: 0; }
+.bowl-frame:not(.last) .bowl-marks span:first-child { border-left: 0; }
+.bowl-score:empty::after { content: attr(data-n); color: var(--muted); opacity: 0.45; }
+.bowl-score { min-height: 1.3em; font-size: 0.8rem; font-variant-numeric: tabular-nums; line-height: 1.4; }
+.bowl-lane { position: relative; width: min(100%, 380px, max(230px, calc((100dvh - 470px) * 0.77))); aspect-ratio: 360 / 470; }
+.bowl-canvas { display: block; width: 100%; height: 100%; border-radius: var(--radius); box-shadow: var(--shadow); touch-action: none; }
+.bowl-countdown { position: absolute; inset: 0; display: grid; place-items: center; font-size: 5rem; font-weight: 800; color: #fff; text-shadow: 0 4px 18px rgb(0 0 0 / 0.6); pointer-events: none; }
+.bowl-popup { position: absolute; top: 20%; left: 50%; padding: var(--s2) var(--s4); background: rgb(30 10 60 / 0.88); border: 2px solid #22d3ee; border-radius: 999px; color: #fff; font-weight: 800; font-size: 1.15rem; white-space: nowrap; opacity: 0; transform: translate(-50%, 10px); pointer-events: none; }
+.bowl-popup.good { border-color: #facc15; }
+.bowl-popup.bad { border-color: #f87171; }
+.bowl-popup.show { animation: claw-pop 1.5s ease-out; }
+.bowl-status { margin: 0; width: min(100%, 420px); min-height: 1.3em; font-size: 0.82rem; text-align: center; color: var(--muted); }
+.bowl-panel { display: grid; grid-template-columns: 1fr auto; grid-auto-flow: row; align-items: center; gap: var(--s1) var(--s3); width: min(100%, 420px); }
+.bowl-ctl { display: grid; grid-template-columns: 6.5em 1fr; align-items: center; gap: var(--s2); grid-column: 1; margin: 0; font-size: 0.85rem; }
+.bowl-ctl input { width: 100%; min-height: 32px; accent-color: var(--accent); touch-action: pan-y; }
+.bowl-throw { display: grid; place-items: center; grid-column: 2; grid-row: 1 / span 3; width: 92px; height: 92px; padding: 0; background: radial-gradient(circle at 35% 30%, #a78bfa, #6d28d9); border: 4px solid #4c1d95; border-radius: 50%; color: #fff; font-size: 1.1rem; font-weight: 800; box-shadow: 0 6px 0 #3b0f82; touch-action: none; }
+.bowl-throw:active, .bowl-throw.charging { transform: translateY(4px); box-shadow: 0 2px 0 #3b0f82; }
+.bowl-throw.charging { background: radial-gradient(circle at 35% 30%, #fde047, #f59e0b); border-color: #b45309; color: #451a03; box-shadow: 0 2px 0 #92400e; }
+.bowl-throw:disabled { opacity: 0.5; }
+.bowl-online .bowl-cards .bowl-card:nth-child(2) { opacity: 0.92; }
+@media (min-width: 720px) {
+  .bowl-lane { width: min(100%, 420px, max(250px, calc((100dvh - 400px) * 0.77))); }
+}
+@media (prefers-reduced-motion: reduce) { .bowl-popup.show { animation-duration: 0.01s; } }

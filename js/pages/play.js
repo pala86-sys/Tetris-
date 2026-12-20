@@ -20,6 +20,7 @@ export function playPage(view, { id, params }) {
     variant: ['marathon', 'sprint', 'timed', 'classic', 'wrap', 'maze'].includes(params.get('variant')) ? params.get('variant') : id === 'snake' ? 'classic' : 'marathon',
     bounce: params.get('bounce') === '1',
     grip: ['easy', 'normal', 'hard'].includes(params.get('grip')) ? params.get('grip') : 'normal',
+    lane: ['easy', 'normal', 'hard'].includes(params.get('lane')) ? params.get('lane') : 'normal',
     rows: Number(params.get('rows')), cols: Number(params.get('cols')), mines: Number(params.get('mines')),
   };
 

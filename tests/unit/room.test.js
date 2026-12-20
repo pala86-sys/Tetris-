@@ -169,6 +169,46 @@ test('夾娃娃機：同種子、各自回報、雙方完成後比分數；同�
   assert.equal(say(room, 1, 'claw', { kind: 'done', points: 0, prizes: 0 }).find((o) => o.msg.type === 'result').msg.winnerSeat, 'draw');
 });
 
+test('保齡球：伺服器依投球序列計分，序列不合規則會被拒絕', () => {
+  const { room } = setup('bowling', { lane: 'hard' });
+  assert.equal(room.data.settings.lane, 'hard');
+  assert.equal(room.data.settings.turnSeconds, undefined);
+  join(room, 'bowling');
+  const begin = start(room).map((o) => o.msg).find((m) => m.type === 'start');
+  assert.ok(Number.isInteger(begin.seed) && begin.startsIn === 3000);
+  const perfect = Array(12).fill(10);
+  const gutters = Array(20).fill(0);
+  // 中途回報會轉給對手，並附上伺服器算的總分
+  const mid = say(room, 0, 'bowling', { kind: 'roll', rolls: [10, 10] });
+  assert.deepEqual(mid, [{ to: 1, msg: { type: 'bowling', from: 0, payload: { kind: 'score', rolls: [10, 10], total: 0 } } }]);
+  // 不合規則：同一格超過十瓶、負數、改寫已回報的球、未打完就說完成、型別錯誤
+  assert.equal(errorOf(say(room, 0, 'bowling', { kind: 'roll', rolls: [10, 10, 7, 6] })), 'bad-message');
+  assert.equal(errorOf(say(room, 0, 'bowling', { kind: 'roll', rolls: [10, -1] })), 'bad-message');
+  assert.equal(errorOf(say(room, 0, 'bowling', { kind: 'roll', rolls: [9, 1] })), 'bad-message');
+  assert.equal(errorOf(say(room, 0, 'bowling', { kind: 'roll', rolls: [10] })), 'bad-message');
+  assert.equal(errorOf(say(room, 0, 'bowling', { kind: 'done', rolls: [10, 10, 2] })), 'bad-message');
+  assert.equal(errorOf(say(room, 0, 'bowling', { kind: 'roll', rolls: 'abc' })), 'bad-message');
+  assert.equal(errorOf(say(room, 0, 'bowling', { kind: 'win', rolls: [10, 10, 2] })), 'bad-message');
+  assert.equal(errorOf(say(room, 0, 'bowling', { kind: 'roll', rolls: Array(30).fill(0) })), 'bad-message');
+  // 一方打完不會結束；之後再傳同樣的內容被忽略
+  const first = say(room, 0, 'bowling', { kind: 'done', rolls: perfect });
+  assert.deepEqual(first.map((o) => o.msg.type), ['bowling']);
+  assert.deepEqual(say(room, 0, 'bowling', { kind: 'done', rolls: perfect }), []);
+  const end = say(room, 1, 'bowling', { kind: 'done', rolls: gutters });
+  assert.equal(end.find((o) => o.msg.type === 'result').msg.winnerSeat, 0);
+  assert.equal(room.data.status, 'ended');
+  // 再戰會重置；同分為和局，分高者勝（不看誰先打完）
+  say(room, 0, 'offer', { kind: 'rematch' });
+  assert.equal(say(room, 1, 'offer', { kind: 'rematch' }).some((o) => o.msg.type === 'start'), true);
+  assert.equal(room.data.bowl, null);
+  say(room, 1, 'bowling', { kind: 'done', rolls: [...Array(18).fill(1), 5, 5, 5] });
+  assert.equal(say(room, 0, 'bowling', { kind: 'done', rolls: [...Array(18).fill(1), 4, 4] }).find((o) => o.msg.type === 'result').msg.winnerSeat, 1);
+  say(room, 0, 'offer', { kind: 'rematch' });
+  say(room, 1, 'offer', { kind: 'rematch' });
+  say(room, 1, 'bowling', { kind: 'done', rolls: gutters });
+  assert.equal(say(room, 0, 'bowling', { kind: 'done', rolls: gutters }).find((o) => o.msg.type === 'result').msg.winnerSeat, 'draw');
+});
+
 test('夾娃娃機：對手離開時留下的人獲勝', () => {
   const { room } = setup('claw');
   join(room, 'claw');

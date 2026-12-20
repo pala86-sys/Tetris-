@@ -14,9 +14,9 @@ const records = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('g
 
 test('大廳分類、收藏與最近遊玩', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.game-card')).toHaveCount(9);
+  await expect(page.locator('.game-card')).toHaveCount(10);
   await page.getByRole('radio', { name: '單人挑戰' }).click();
-  await expect(page.locator('.game-card')).toHaveCount(4);
+  await expect(page.locator('.game-card')).toHaveCount(5);
   await page.getByRole('radio', { name: '我的收藏' }).click();
   await expect(page.getByText('還沒有收藏')).toBeVisible();
   await page.getByRole('radio', { name: '全部' }).click();
@@ -184,7 +184,7 @@ test('俄羅斯方塊：暫停時不下落，離開後停止', async ({ page }) 
   await page.keyboard.press('p');
   await expect(page.getByRole('dialog')).toContainText('已暫停');
   await page.getByRole('dialog').getByRole('button', { name: '返回大廳' }).click();
-  await expect(page.locator('.game-card')).toHaveCount(9);
+  await expect(page.locator('.game-card')).toHaveCount(10);
   await page.keyboard.press('Space');
 });
 
@@ -225,7 +225,7 @@ test('設定保存：主題、暱稱', async ({ page }) => {
 test('無效邀請連結回到大廳並提示', async ({ page }) => {
   await page.goto('/?game=tetris&room=<script>');
   await expect(page.getByText('邀請連結無效')).toBeVisible();
-  await expect(page.locator('.game-card')).toHaveCount(9);
+  await expect(page.locator('.game-card')).toHaveCount(10);
 });
 
 test('夾娃娃機單人：放爪一次後剩餘次數減少，夾力設定帶入', async ({ page }) => {
@@ -260,4 +260,66 @@ test('夾娃娃機同機：兩人輪流，放爪後換下一位', async ({ page 
   await page.keyboard.press('Space');
   await expect(page.locator('.claw-player.active')).toContainText('玩家 2', { timeout: 15_000 });
   await expect(page.locator('.claw-player').first()).toContainText('已夾 1／5 次');
+});
+
+/** 投一球：按一次開始蓄力、再按一次放開，等到可以投下一球 */
+async function bowlOnce(page) {
+  const btn = page.locator('.bowl-throw');
+  await expect(btn).toBeEnabled({ timeout: 20_000 });
+  await page.keyboard.press('Space');
+  await expect(btn).toHaveText('放開！');
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Space');
+  await expect(btn).toBeDisabled();
+}
+
+test('保齡球單人：投一球後計分卡出現成績，球道設定帶入', async ({ page }) => {
+  await page.goto('/#/g/bowling');
+  await expect(page.getByRole('button', { name: /建立房間/ })).toBeVisible();
+  await page.getByRole('radio', { name: '困難' }).first().click();
+  await page.getByRole('button', { name: '開始挑戰' }).click();
+  await expect(page).toHaveURL(/lane=hard/);
+  await expect(page.locator('.bowl-canvas')).toBeVisible();
+  await expect(page.locator('.bowl-status')).toContainText('第 1 格第 1 球・場上 10 瓶');
+  await bowlOnce(page);
+  await expect(page.locator('.bowl-frame').first().locator('.bowl-marks')).toHaveText(/\S/, { timeout: 20_000 });
+  await expect(page.locator('.bowl-status')).toContainText(/第 [12] 格第 [12] 球/, { timeout: 20_000 });
+  // 畫布有畫出內容：幾乎都不透明，而且不只一種顏色
+  const painted = await page.locator('.bowl-canvas').evaluate((c) => {
+    const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let opaque = 0;
+    let total = 0;
+    const colors = new Set();
+    for (let i = 0; i < data.length; i += 4 * 97) {
+      total++;
+      if (data[i + 3] > 0) opaque++;
+      colors.add(`${data[i] >> 4},${data[i + 1] >> 4},${data[i + 2] >> 4}`);
+    }
+    return opaque / total > 0.9 && colors.size >= 8;
+  });
+  expect(painted).toBe(true);
+});
+
+test('保齡球同機：兩位玩家輪流，每人打完一格換下一位', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('/#/play/bowling?mode=local&lane=easy');
+  await expect(page.locator('.bowl-card')).toHaveCount(2);
+  await expect(page.locator('.bowl-card.active')).toContainText('玩家 1');
+  await bowlOnce(page);
+  if (await page.locator('.bowl-card.active').filter({ hasText: '玩家 1' }).count()) await bowlOnce(page);
+  await expect(page.locator('.bowl-card.active')).toContainText('玩家 2', { timeout: 20_000 });
+  await expect(page.locator('.bowl-status')).toContainText('玩家 2：第 1 格第 1 球・場上 10 瓶');
+  await expect(page.locator('.bowl-card').first().locator('.bowl-frame').first().locator('.bowl-score')).toHaveText(/\d|^$/);
+});
+
+test('保齡球滑桿與鍵盤會改變引導與設定', async ({ page }) => {
+  await page.goto('/#/play/bowling?mode=solo&lane=normal');
+  await expect(page.locator('.bowl-throw')).toBeEnabled({ timeout: 10_000 });
+  await page.keyboard.press('KeyE');
+  await expect(page.getByText('旋轉：右旋')).toBeVisible();
+  await page.keyboard.press('KeyQ');
+  await page.keyboard.press('KeyQ');
+  await expect(page.getByText('旋轉：左旋')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByLabel('站位')).toHaveValue('4');
 });

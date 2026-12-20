@@ -15,11 +15,12 @@ export const GAME_NAMES = {
   go: '圍棋',
   snake: '貪食蛇',
   claw: '夾娃娃機',
+  bowling: '保齡球',
   minesweeper: '踩地雷',
 };
 
 /** 各自在用戶端即時運算、伺服器只轉送的遊戲 */
-export const REALTIME_GAMES = ['tetris', 'snake', 'claw'];
+export const REALTIME_GAMES = ['tetris', 'snake', 'claw', 'bowling'];
 
 export const QUICK_MESSAGES = ['你好！', '準備好了！', '好厲害！', '精彩的一局！', '再來一場！', '謝謝指教！'];
 export const AVATAR_COUNT = 12;
@@ -51,6 +52,7 @@ export const sanitizeAvatar = (avatar) =>
 export function sanitizeSettings(game, settings) {
   const s = settings && typeof settings === 'object' ? settings : {};
   const out = {};
+  if (game === 'bowling') out.lane = ['easy', 'normal', 'hard'].includes(s.lane) ? s.lane : 'normal';
   if (game === 'claw') out.grip = ['easy', 'normal', 'hard'].includes(s.grip) ? s.grip : 'normal';
   if (game === 'snake') out.speed = ['easy', 'normal', 'hard'].includes(s.speed) ? s.speed : 'normal';
   if (!REALTIME_GAMES.includes(game)) out.turnSeconds = [0, 30, 60, 120].includes(s.turnSeconds) ? s.turnSeconds : 0;

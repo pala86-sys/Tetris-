@@ -36,6 +36,10 @@ export function bestEntry(r) {
     if (r.mode !== 'solo') return null;
     return { key: `claw:${r.difficulty || 'normal'}`, value: r.score || 0, lower: false, type: 'score' };
   }
+  if (r.game === 'bowling') {
+    if (r.mode !== 'solo') return null;
+    return { key: `bowling:${r.difficulty || 'normal'}`, value: r.score || 0, lower: false, type: 'score' };
+  }
   if (r.game === 'minesweeper') {
     if (r.mode && r.mode !== 'solo') return null;
     return r.outcome === 'win' && r.difficulty !== 'custom' && r.difficulty !== 'daily'
@@ -71,7 +75,7 @@ export const ACHIEVEMENTS = [
   { id: 'gomoku', name: '五子達人', desc: '五子棋擊敗 AI 3 次', progress: (rs) => [count(rs, (r) => r.game === 'gomoku' && r.mode === 'ai' && r.outcome === 'win'), 3] },
   { id: 'comeback', name: '翻盤高手', desc: '黑白棋以 40 子以上獲勝（AI 或好友）', progress: (rs) => flag(rs.some((r) => r.game === 'othello' && r.mode !== 'local' && r.outcome === 'win' && r.score >= 40)) },
   { id: 'mines', name: '排雷專家', desc: '完成高級踩地雷', progress: (rs) => flag(rs.some((r) => r.game === 'minesweeper' && (!r.mode || r.mode === 'solo') && r.difficulty === 'hard' && r.outcome === 'win')) },
-  { id: 'all', name: '全能玩家', desc: '九款遊戲各完成一場', progress: (rs) => [new Set(rs.map((r) => r.game)).size, 9] },
+  { id: 'all', name: '全能玩家', desc: '十款遊戲各完成一場', progress: (rs) => [new Set(rs.map((r) => r.game)).size, 10] },
 ];
 
 /** 回傳本次新解鎖的成就 */
@@ -107,6 +111,7 @@ export function dailyChallenges(dateKey) {
   const gomokuDiff = pick(['easy', 'normal']);
   const fruit = pick([10, 15, 20]);
   const prizes = pick([3, 4, 5]);
+  const pins = pick([100, 130, 160]);
   const make = (id, game, text, test) => ({
     id, game, text,
     done: (records) => records.some((r) => r.game === game && taipeiDate(r.ts) === dateKey && test(r)),
@@ -120,6 +125,7 @@ export function dailyChallenges(dateKey) {
     make('go', 'go', '完成一場圍棋', () => true),
     make('snake', 'snake', `單局吃到 ${fruit} 顆果實`, (r) => r.food >= fruit),
     make('claw', 'claw', `單局夾到 ${prizes} 個以上的娃娃（單人）`, (r) => r.mode === 'solo' && r.prizes >= prizes),
+    make('bowling', 'bowling', `單人打出 ${pins} 分以上`, (r) => r.mode === 'solo' && r.score >= pins),
     make('minesweeper', 'minesweeper', '完成今日踩地雷固定盤', (r) => r.difficulty === 'daily' && r.outcome === 'win'),
   ];
 }

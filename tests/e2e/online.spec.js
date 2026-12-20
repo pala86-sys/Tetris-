@@ -211,3 +211,18 @@ test('夾娃娃機：兩人相同佈置、各夾 5 次後比分數、再戰', as
   await expect(guest.getByRole('dialog')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('保齡球：兩人各自投球，對手的計分卡即時更新', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const errors = [];
+  const { host, guest } = await match(browser, 'bowling', errors);
+  for (const page of [host, guest]) await expect(page.locator('.bowl-throw')).toBeEnabled({ timeout: 15_000 });
+  await host.keyboard.press('Space');
+  await expect(host.locator('.bowl-throw')).toHaveText('放開！');
+  await host.waitForTimeout(500);
+  await host.keyboard.press('Space');
+  // 房主打完一球，房客畫面上的對手計分卡跟著出現成績
+  await expect(guest.locator('.bowl-card').nth(1).locator('.bowl-frame').first().locator('.bowl-marks')).toHaveText(/\S/, { timeout: 30_000 });
+  await expect(host.locator('.bowl-card').first().locator('.bowl-frame').first().locator('.bowl-marks')).toHaveText(/\S/, { timeout: 30_000 });
+  expect(errors).toEqual([]);
+});
