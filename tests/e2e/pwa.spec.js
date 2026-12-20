@@ -9,7 +9,7 @@ test('載入一次後離線仍可開啟單人與 AI 對局，好友連線停用'
   await page.reload();
   await context.setOffline(true);
   await page.reload();
-  await expect(page.locator('.game-card')).toHaveCount(8);
+  await expect(page.locator('.game-card')).toHaveCount(9);
   await page.goto('/#/play/minesweeper?mode=solo&difficulty=easy');
   await page.locator('.mine-cell[data-i="40"]').click();
   await expect(page.locator('.mine-cell.open').first()).toBeVisible();

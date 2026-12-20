@@ -14,9 +14,9 @@ const records = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('g
 
 test('大廳分類、收藏與最近遊玩', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.game-card')).toHaveCount(8);
+  await expect(page.locator('.game-card')).toHaveCount(9);
   await page.getByRole('radio', { name: '單人挑戰' }).click();
-  await expect(page.locator('.game-card')).toHaveCount(3);
+  await expect(page.locator('.game-card')).toHaveCount(4);
   await page.getByRole('radio', { name: '我的收藏' }).click();
   await expect(page.getByText('還沒有收藏')).toBeVisible();
   await page.getByRole('radio', { name: '全部' }).click();
@@ -184,7 +184,7 @@ test('俄羅斯方塊：暫停時不下落，離開後停止', async ({ page }) 
   await page.keyboard.press('p');
   await expect(page.getByRole('dialog')).toContainText('已暫停');
   await page.getByRole('dialog').getByRole('button', { name: '返回大廳' }).click();
-  await expect(page.locator('.game-card')).toHaveCount(8);
+  await expect(page.locator('.game-card')).toHaveCount(9);
   await page.keyboard.press('Space');
 });
 
@@ -225,5 +225,39 @@ test('設定保存：主題、暱稱', async ({ page }) => {
 test('無效邀請連結回到大廳並提示', async ({ page }) => {
   await page.goto('/?game=tetris&room=<script>');
   await expect(page.getByText('邀請連結無效')).toBeVisible();
-  await expect(page.locator('.game-card')).toHaveCount(8);
+  await expect(page.locator('.game-card')).toHaveCount(9);
+});
+
+test('夾娃娃機單人：放爪一次後剩餘次數減少，夾力設定帶入', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/#/g/claw');
+  await expect(page.getByRole('button', { name: /建立房間/ })).toBeVisible();
+  await page.getByRole('radio', { name: /弱/ }).first().click();
+  await page.getByRole('button', { name: '開始挑戰' }).click();
+  await expect(page).toHaveURL(/grip=hard/);
+  await expect(page.locator('.claw-canvas')).toBeVisible();
+  await expect(page.locator('.claw-player')).toContainText('剩餘 10 次');
+  await expect(page.locator('.claw-countdown')).toHaveText('', { timeout: 5000 });
+  await page.keyboard.press('Space');
+  await expect(page.locator('.claw-player')).toContainText('剩餘 9 次', { timeout: 15_000 });
+  // 畫布有畫出內容（不是空白）
+  const painted = await page.locator('.claw-canvas').evaluate((c) => {
+    const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let colored = 0;
+    for (let i = 3; i < data.length; i += 4 * 97) if (data[i] > 0) colored++;
+    return colored > 1000;
+  });
+  expect(painted).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('夾娃娃機同機：兩人輪流，放爪後換下一位', async ({ page }) => {
+  await page.goto('/#/play/claw?mode=local&grip=easy');
+  await expect(page.locator('.claw-player')).toHaveCount(2);
+  await expect(page.locator('.claw-player.active')).toContainText('玩家 1');
+  await expect(page.locator('.claw-countdown')).toHaveText('', { timeout: 5000 });
+  await page.keyboard.press('Space');
+  await expect(page.locator('.claw-player.active')).toContainText('玩家 2', { timeout: 15_000 });
+  await expect(page.locator('.claw-player').first()).toContainText('已夾 1／5 次');
 });

@@ -187,3 +187,27 @@ test('用代碼加入會導向正確遊戲；遊戲不符的邀請不會誤入',
   await expect(byCode.getByRole('heading', { name: '一般象棋' })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('夾娃娃機：兩人相同佈置、各夾 5 次後比分數、再戰', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const errors = [];
+  const { host, guest } = await match(browser, 'claw', errors);
+  for (const page of [host, guest]) await expect(page.locator('.claw-countdown')).toHaveText('', { timeout: 10_000 });
+  // 上一次剛結束時短暫不接受放爪，所以按到計數增加為止
+  const dropUntil = (page, i) => expect(async () => {
+    await page.keyboard.press('Space');
+    await expect(page.locator('.claw-player').first()).toContainText(`已夾 ${i}／5 次`, { timeout: 1500 });
+  }).toPass({ timeout: 40_000, intervals: [300] });
+  for (let i = 1; i <= 5; i++) await Promise.all([host, guest].map((page) => dropUntil(page, i)));
+  const verdict = /你獲勝了|你落敗了|和局/;
+  await expect(host.getByRole('dialog')).toContainText(verdict, { timeout: 15_000 });
+  await expect(guest.getByRole('dialog')).toContainText(verdict);
+  const outcome = async (page) => (await page.getByRole('dialog').innerText()).match(verdict)[0];
+  const [a, b] = [await outcome(host), await outcome(guest)];
+  expect(a === '和局' ? b === '和局' : (a === '你獲勝了') !== (b === '你獲勝了')).toBe(true);
+  await guest.getByRole('dialog').getByRole('button', { name: '再戰一局' }).click();
+  await host.getByRole('dialog').getByRole('button', { name: '再戰一局' }).click();
+  await expect(host.getByRole('dialog')).toHaveCount(0);
+  await expect(guest.getByRole('dialog')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

@@ -136,3 +136,43 @@ test('方塊：伺服器只轉送格式正確的盤面與攻擊', () => {
   assert.deepEqual(say(room, 0, 'tetris', { kind: 'attack', lines: 999 }), []);
   assert.ok(say(room, 0, 'tetris', { kind: 'over' }).some((o) => o.msg.type === 'result' && o.msg.winnerSeat === 1));
 });
+
+test('夾娃娃機：同種子、各自回報、雙方完成後比分數；同分比個數，再戰會重置', () => {
+  const { room } = setup('claw', { grip: 'hard' });
+  assert.equal(room.data.settings.grip, 'hard');
+  assert.equal(room.data.settings.turnSeconds, undefined);
+  join(room, 'claw');
+  const out = start(room);
+  const begin = out.map((o) => o.msg).find((m) => m.type === 'start');
+  assert.ok(Number.isInteger(begin.seed) && begin.startsIn === 3000);
+  // 中途分數轉給對手；不合理的數字被拒絕
+  const mid = say(room, 0, 'claw', { kind: 'score', points: 3, prizes: 2, used: 2 });
+  assert.deepEqual(mid, [{ to: 1, msg: { type: 'claw', from: 0, payload: { kind: 'score', points: 3, prizes: 2, used: 2 } } }]);
+  assert.equal(errorOf(say(room, 0, 'claw', { kind: 'score', points: 999, prizes: 1 })), 'bad-message');
+  assert.equal(errorOf(say(room, 0, 'claw', { kind: 'win', points: 1, prizes: 1 })), 'bad-message');
+  assert.equal(errorOf(say(room, 0, 'ready', {}) ?? []), 'bad-state');
+  // 一方完成不會結束；重複回報被忽略
+  assert.equal(say(room, 0, 'claw', { kind: 'done', points: 5, prizes: 3 }).some((o) => o.msg.type === 'result'), false);
+  assert.deepEqual(say(room, 0, 'claw', { kind: 'done', points: 40, prizes: 9 }), []);
+  const end = say(room, 1, 'claw', { kind: 'done', points: 4, prizes: 4 });
+  assert.equal(end.find((o) => o.msg.type === 'result').msg.winnerSeat, 0);
+  assert.equal(room.data.status, 'ended');
+  // 同分比個數；個數也相同為和局
+  say(room, 0, 'offer', { kind: 'rematch' });
+  assert.equal(say(room, 1, 'offer', { kind: 'rematch' }).some((o) => o.msg.type === 'start'), true);
+  assert.equal(room.data.clawDone, null);
+  say(room, 0, 'claw', { kind: 'done', points: 4, prizes: 2 });
+  assert.equal(say(room, 1, 'claw', { kind: 'done', points: 4, prizes: 3 }).find((o) => o.msg.type === 'result').msg.winnerSeat, 1);
+  say(room, 0, 'offer', { kind: 'rematch' });
+  say(room, 1, 'offer', { kind: 'rematch' });
+  say(room, 0, 'claw', { kind: 'done', points: 0, prizes: 0 });
+  assert.equal(say(room, 1, 'claw', { kind: 'done', points: 0, prizes: 0 }).find((o) => o.msg.type === 'result').msg.winnerSeat, 'draw');
+});
+
+test('夾娃娃機：對手離開時留下的人獲勝', () => {
+  const { room } = setup('claw');
+  join(room, 'claw');
+  start(room);
+  const out = say(room, 1, 'leave');
+  assert.equal(out.find((o) => o.msg.type === 'result').msg.winnerSeat, 0);
+});

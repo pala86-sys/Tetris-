@@ -187,6 +187,7 @@ export class Room {
     const d = this.data;
     d.status = 'playing';
     d.gameNo += 1;
+    d.clawDone = null;
     d.offer = null;
     d.history = [];
     d.players.forEach((p) => { p.ready = false; });
@@ -371,6 +372,24 @@ export class Room {
         if (payload.kind === 'over') return this.finish(peer, 'crash');
         if (payload.kind === 'win') return this.finish(seat, 'target');
         return reply('bad-message', '未知的訊息類型');
+      }
+
+      case 'claw': {
+        if (d.game !== 'claw' || d.status !== 'playing') return [];
+        const points = int(payload.points, 0, 60);
+        const prizes = int(payload.prizes, 0, 20);
+        if (points === null || prizes === null || !['score', 'done'].includes(payload.kind)) return reply('bad-message', '無效的成績');
+        const used = int(payload.used, 0, 10) ?? 0;
+        if (payload.kind === 'score') return [{ to: peer, msg: { type: 'claw', from: seat, payload: { kind: 'score', points, prizes, used } } }];
+        // 各自玩完才分勝負：分數高者勝，同分比夾到的個數
+        d.clawDone = d.clawDone || [null, null];
+        if (d.clawDone[seat]) return [];
+        d.clawDone[seat] = { points, prizes };
+        const out = [{ to: peer, msg: { type: 'claw', from: seat, payload: { kind: 'score', points, prizes, used } } }];
+        const [a, b] = d.clawDone;
+        if (!a || !b) return out;
+        const winner = a.points !== b.points ? (a.points > b.points ? 0 : 1) : a.prizes !== b.prizes ? (a.prizes > b.prizes ? 0 : 1) : 'draw';
+        return [...out, ...this.finish(winner, 'score')];
       }
 
       case 'leave':

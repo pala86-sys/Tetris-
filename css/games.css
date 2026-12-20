@@ -301,3 +301,34 @@
   .tetris-local .tetris-pad p { display: none; }
   .tetris-local .tetris-board-box { width: min(100cqw - 4px, (100dvh - 420px) / 2); min-width: 90px; }
 }
+
+/* 夾娃娃機 */
+.claw { display: flex; flex-direction: column; align-items: center; gap: var(--s2); width: 100%; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.claw-players { display: flex; justify-content: center; gap: var(--s2); width: min(100%, 380px); }
+.claw-player { display: grid; flex: 1; justify-items: center; gap: 2px; padding: var(--s1) var(--s2); background: var(--card); border: 2px solid var(--line); border-radius: var(--radius-s); text-align: center; }
+.claw-player.active { border-color: var(--accent); }
+.claw-player strong { font-size: 0.9rem; }
+.claw-player span, .claw-player small { font-size: 0.78rem; color: var(--muted); }
+.claw-cabinet { position: relative; width: min(100%, 380px, max(250px, calc((100dvh - 430px) * 0.9))); aspect-ratio: 360 / 400; }
+.claw-canvas { display: block; width: 100%; height: 100%; border-radius: var(--radius); box-shadow: var(--shadow); touch-action: none; }
+.claw-countdown { position: absolute; inset: 0; display: grid; place-items: center; font-size: 5rem; font-weight: 800; color: #fff; text-shadow: 0 4px 18px rgb(0 0 0 / 0.6); pointer-events: none; }
+.claw-popup { position: absolute; top: 24%; left: 50%; padding: var(--s2) var(--s4); background: rgb(30 10 60 / 0.88); border: 2px solid #fbbf24; border-radius: 999px; color: #fff; font-weight: 800; white-space: nowrap; opacity: 0; transform: translate(-50%, 10px); pointer-events: none; }
+.claw-popup.good { border-color: #22c55e; }
+.claw-popup.bad { border-color: #f87171; }
+.claw-popup.show { animation: claw-pop 1.3s ease-out; }
+@keyframes claw-pop { 0% { opacity: 0; transform: translate(-50%, 14px) scale(0.8); } 15% { opacity: 1; transform: translate(-50%, 0) scale(1.05); } 75% { opacity: 1; transform: translate(-50%, -6px); } 100% { opacity: 0; transform: translate(-50%, -14px); } }
+.claw-panel { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s3); width: min(100%, 380px); }
+.claw-stick { position: relative; display: grid; place-items: center; width: 112px; height: 112px; background: radial-gradient(circle at 50% 40%, var(--overlay), var(--card)); border: 3px solid var(--line); border-radius: 50%; touch-action: none; cursor: grab; }
+.claw-knob { width: 48px; height: 48px; background: radial-gradient(circle at 35% 30%, #fb7185, #be123c); border-radius: 50%; box-shadow: 0 4px 10px rgb(0 0 0 / 0.4); transition: transform 60ms linear; }
+.claw-drop { display: grid; place-items: center; width: 96px; height: 96px; padding: 0; background: radial-gradient(circle at 35% 30%, #fde047, #f59e0b); border: 4px solid #b45309; border-radius: 50%; color: #451a03; font-size: 1.15rem; font-weight: 800; box-shadow: 0 6px 0 #92400e; touch-action: none; }
+.claw-drop:active { transform: translateY(4px); box-shadow: 0 2px 0 #92400e; }
+.claw-info { min-width: 0; }
+.claw-status { margin: 0; font-size: 0.82rem; text-align: center; color: var(--muted); }
+.claw-trays { display: grid; gap: var(--s1); width: min(100%, 380px); }
+.claw-tray { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-height: 38px; padding: 2px var(--s2); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-s); font-size: 0.8rem; }
+.claw-online .claw-trays .claw-tray:nth-child(2) { display: none; }
+@media (pointer: fine) and (min-width: 900px) {
+  .claw-cabinet { width: min(100%, 420px, max(250px, calc((100dvh - 330px) * 0.9))); }
+  .claw-panel { width: min(100%, 420px); }
+}
+@media (prefers-reduced-motion: reduce) { .claw-popup.show { animation-duration: 0.01s; } }

@@ -69,7 +69,7 @@ export function statsPage(view) {
         tile('總遊戲時間', formatDuration(sum.durationMs)),
         tile('最常玩', sum.favorite ? getGame(sum.favorite)?.name : '—')),
       h('p', { class: 'muted' }, '勝率＝勝 ÷（勝＋負＋和），只計算對戰 AI 與好友連線。'),
-      ...(ranking.length && ['tetris', 'snake', 'othello', 'minesweeper'].includes(game) ? [
+      ...(ranking.length && ['tetris', 'snake', 'claw', 'othello', 'minesweeper'].includes(game) ? [
         h('h3', {}, '本機排行'),
         h('ol', { class: 'ranking' }, ranking.map((r) => h('li', {},
           h('span', {}, game === 'minesweeper' ? `${DIFF_NAMES[r.difficulty]}・${formatTime(r.durationMs)}` : `${r.score.toLocaleString('zh-TW')} ${game === 'othello' ? '子' : '分'}`),

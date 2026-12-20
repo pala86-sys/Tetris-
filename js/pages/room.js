@@ -94,6 +94,7 @@ export function roomPage(view, { code, params }) {
     const settings = [
       s.rule && RULE_NAMES[s.rule],
       s.size && (room.game === 'minesweeper' ? `搶地雷 ${s.size}×${s.size}` : `${s.size} 路`),
+      s.grip && `夾力${{ easy: '強', normal: '中', hard: '弱' }[s.grip]}`,
       s.speed && `速度${{ easy: '慢', normal: '中', hard: '快' }[s.speed]}`,
       s.turnSeconds !== undefined && (s.turnSeconds ? `每步 ${s.turnSeconds} 秒` : '不限時'),
       s.allowUndo !== undefined && (s.allowUndo ? '可悔棋' : '不可悔棋'),
@@ -218,6 +219,7 @@ export function roomPage(view, { code, params }) {
         rule: params.get('rule') || undefined,
         size: Number(params.get('size')) || undefined,
         speed: params.get('speed') || undefined,
+        grip: params.get('grip') || undefined,
         allowUndo: params.get('undo') !== '0',
       }, profile);
     } else client.join(code, wanted?.id || 'tetris', profile);
@@ -226,10 +228,10 @@ export function roomPage(view, { code, params }) {
   quick.append(...QUICK_MESSAGES.map((text, id) => button(text, { variant: 'ghost', onClick: () => client.send('quick', { id }) })));
 
   // 先載入遊戲模組再連線，確保不會漏掉開局訊息
-  Promise.all(['tetris', 'snake', 'xiangqi'].map((id) => getGame(id).load())).then(([tetris, snake, boards]) => {
+  Promise.all(['tetris', 'snake', 'claw', 'xiangqi'].map((id) => getGame(id).load())).then(([tetris, snake, claw, boards]) => {
     if (disposed) return;
     module = {
-      mount: (host, ctx) => (({ tetris, snake })[ctx.game] || boards).mount(host, ctx),
+      mount: (host, ctx) => (({ tetris, snake, claw })[ctx.game] || boards).mount(host, ctx),
     };
     connect();
   }).catch((error) => {
