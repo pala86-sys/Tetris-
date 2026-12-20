@@ -6,7 +6,7 @@
 - [x] Phase 2 Registry、Router、Storage、Settings、Audio、Theme、生命週期、共用協議
 - [x] Phase 3 房間、邀請、等待室、重連、再戰、伺服器驗證
 - [x] Phase 4 六款遊戲
-- [x] 追加：第十款保齡球（分支 `arena-2.0`，尚未部署）
+- [x] 追加：第十款保齡球（分支 `arena-2.0`，2026-12-20 部署，版本 `e7060a6a-b2f0-4b58-8177-91318eca77ca`；回滾到上一版（無保齡球）：`npx wrangler rollback a49e3f64-7d6d-4c58-ad4f-a20399a10e4f`）
 - [x] 追加：第九款夾娃娃機（分支 `arena-2.0`，2026-12-20 部署，版本 `a49e3f64-7d6d-4c58-ad4f-a20399a10e4f`；回滾到上一版（無夾娃娃機）：`npx wrangler rollback 8098bec1-27bf-4306-971b-8f523ede04cd`）
 - [x] 追加：踩地雷的搶地雷模式（分支 `arena-2.0`，2026-12-14 部署）
 - [x] 追加：第八款貪食蛇（分支 `arena-2.0`，2026-12-14 部署，版本 `29cfdb80-48c3-42ea-b4b9-a2410dcc9a4b`；回滾到上一版（無貪食蛇）：`npx wrangler rollback daa802ac-ed52-455e-a7a7-2c9f44406739`）
