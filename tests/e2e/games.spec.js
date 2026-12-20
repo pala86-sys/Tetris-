@@ -323,3 +323,21 @@ test('保齡球滑桿與鍵盤會改變引導與設定', async ({ page }) => {
   await page.keyboard.press('ArrowRight');
   await expect(page.getByLabel('站位')).toHaveValue('4');
 });
+
+test('保齡球 AI：玩家打完一格後換 AI，AI 的計分卡會出現成績', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('/#/g/bowling');
+  await page.getByRole('radio', { name: '簡單' }).nth(1).click();
+  await page.getByRole('button', { name: '挑戰 AI' }).click();
+  await expect(page).toHaveURL(/mode=ai.*difficulty=easy|difficulty=easy.*mode=ai/);
+  await expect(page.locator('.bowl-card')).toHaveCount(2);
+  await expect(page.locator('.bowl-card.active')).toContainText('你');
+  await bowlOnce(page);
+  if (await page.locator('.bowl-card.active').filter({ hasText: '你' }).count()) await bowlOnce(page);
+  await expect(page.locator('.bowl-card.active')).toContainText('AI', { timeout: 20_000 });
+  await expect(page.locator('.bowl-throw')).toBeDisabled();
+  await expect(page.getByLabel('站位')).toBeDisabled();
+  await expect(page.locator('.bowl-card').nth(1).locator('.bowl-frame').first().locator('.bowl-marks')).toHaveText(/\S/, { timeout: 30_000 });
+  await expect(page.locator('.bowl-card.active')).toContainText('你', { timeout: 20_000 });
+  await expect(page.locator('.bowl-throw')).toBeEnabled();
+});

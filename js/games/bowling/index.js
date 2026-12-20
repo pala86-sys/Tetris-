@@ -11,18 +11,21 @@ import {
 } from './engine.js';
 import { nextRoll, scoreCard, totalOf, strikesOf, sparesOf } from '../../../shared/rules/bowling.js';
 import { drawScene, W, H } from './art.js';
+import { chooseThrow } from '../../ai/bowling.js';
 
 const METER_PERIOD = 1.5; // 力道條來回一次的秒數
 const METER_LIMIT = 3; // 蓄力超過這個秒數會自動放開
 const ONLINE_IDLE = 25; // 連線時瞄準超過這個秒數會自動出手
+const AI_THINK = 0.9; // AI 想完後，停多久再出手（秒）
 const HOOK_NAMES = { '-2': '強左旋', '-1': '左旋', 0: '直球', 1: '右旋', 2: '強右旋' };
 
 export function mount(container, ctx) {
   const { mode, options = {}, online = null } = ctx;
   const level = LANES[options.lane] ? options.lane : 'normal';
   const config = LANES[level];
-  const count = mode === 'local' ? 2 : 1;
-  const names = mode === 'local' ? ['玩家 1', '玩家 2']
+  const alternate = mode === 'local' || mode === 'ai'; // 兩人輪流（同機或對 AI）
+  const count = alternate ? 2 : 1;
+  const names = mode === 'local' ? ['玩家 1', '玩家 2'] : mode === 'ai' ? ['你', 'AI']
     : mode === 'online' ? ['你', online.room.players[1 - online.seat]?.name || '對手'] : ['你'];
   const slots = mode === 'online' ? 2 : count;
   const scope = createScope();
@@ -50,9 +53,12 @@ export function mount(container, ctx) {
   let pauseModal = null;
   let lastResult = null;
   let lastPinSound = 0;
+  let aiPlan = null;
+  let aiWait = 0;
   const aim = { x: 0, angle: 0, hook: 0 };
 
-  const thrower = () => (mode === 'local' ? turn : 0);
+  const thrower = () => (alternate ? turn : 0);
+  const aiTurn = () => mode === 'ai' && turn === 1 && !finished;
 
   // ───── 畫面元件 ─────
   const canvas = h('canvas', { class: 'bowl-canvas', width: W * 2, height: H * 2, role: 'img', 'aria-label': '保齡球道，遠處有十支球瓶' });
@@ -145,8 +151,23 @@ export function mount(container, ctx) {
   function enterAim() {
     stage = 'aim';
     idleLeft = ONLINE_IDLE;
+    aiPlan = null;
     refreshGuide();
     refresh();
+    if (aiTurn()) aiWait = AI_THINK;
+  }
+
+  /** AI 的回合：先想（模擬許多種投球），把選好的站位與方向顯示在畫面上，稍等再出手 */
+  function aiStep(dt) {
+    if (!aiPlan) {
+      aiPlan = chooseThrow(lane, ctx.difficulty, (seedUsed ^ Math.imul(rolls[1].length + 1, 0x9e3779b1)) >>> 0);
+      setSlider(posCtl, Math.round((aiPlan.x / POS_MAX) * 100));
+      setSlider(aimCtl, Math.round((aiPlan.angle / AIM_MAX) * 100));
+      setSlider(hookCtl, aiPlan.hook);
+      status.textContent = 'AI 瞄準中…';
+    }
+    aiWait -= dt;
+    if (aiWait <= 0) release(aiPlan.power);
   }
 
   function togglePause(force) {
@@ -171,7 +192,7 @@ export function mount(container, ctx) {
   }
 
   function onThrow() {
-    if (finished || paused || modalOpen()) return;
+    if (finished || paused || modalOpen() || aiTurn()) return;
     if (stage === 'aim') {
       stage = 'meter';
       meterClock = 0;
@@ -226,7 +247,7 @@ export function mount(container, ctx) {
     const who = thrower();
     const next = nextRoll(rolls[who]);
     const frameEnded = !next || next.frame !== before.frame;
-    if (mode === 'local' && frameEnded && nextRoll(rolls[1 - who])) turn = 1 - who;
+    if (alternate && frameEnded && nextRoll(rolls[1 - who])) turn = 1 - who;
     const current = nextRoll(rolls[thrower()]);
     if (!current) {
       if (mode === 'online') doneOnline();
@@ -273,7 +294,8 @@ export function mount(container, ctx) {
         else enterAim();
       }
     } else if (stage === 'aim') {
-      if (mode === 'online') {
+      if (aiTurn()) aiStep(dt);
+      else if (mode === 'online') {
         idleLeft -= dt;
         if (idleLeft <= 0) release(0.7);
       }
@@ -311,7 +333,7 @@ export function mount(container, ctx) {
     const list = rolls[i];
     const card = scoreCard(list);
     const next = nextRoll(list);
-    const active = !finished && stage !== 'over' && (mode === 'local' ? turn === i : i === 0) && !!next;
+    const active = !finished && stage !== 'over' && (alternate ? turn === i : i === 0) && !!next;
     cards[i].className = `bowl-card ${active ? 'active' : ''}`;
     cards[i].replaceChildren(
       h('div', { class: 'bowl-head' }, h('strong', {}, names[i]), h('span', {}, `${card.total} 分`)),
@@ -329,14 +351,15 @@ export function mount(container, ctx) {
     for (let i = 0; i < slots; i++) renderCard(i);
     const who = thrower();
     const next = nextRoll(rolls[who]);
-    const label = mode === 'local' ? `${names[who]}：` : '';
+    const label = alternate ? `${names[who]}：` : '';
     if (stage === 'over') status.textContent = mode === 'online' && !finished ? '你打完十格了，等待對手完成…' : '';
     else if (next) status.textContent = `${label}第 ${next.frame} 格第 ${next.ball} 球・場上 ${next.standing} 瓶${stage === 'meter' ? '・再按一次放開！' : ''}`;
     throwBtn.firstChild.textContent = stage === 'meter' ? '放開！' : '投球';
     throwBtn.classList.toggle('charging', stage === 'meter');
     const idle = stage === 'aim' || stage === 'meter';
-    [posCtl, aimCtl, hookCtl].forEach((c) => { c.input.disabled = !(stage === 'aim' || stage === 'meter' || stage === 'count'); });
-    throwBtn.disabled = !idle;
+    const mine = !aiTurn();
+    [posCtl, aimCtl, hookCtl].forEach((c) => { c.input.disabled = !mine || !(stage === 'aim' || stage === 'meter' || stage === 'count'); });
+    throwBtn.disabled = !idle || !mine;
   }
 
   function finish(winner) {
@@ -349,9 +372,12 @@ export function mount(container, ctx) {
     const totals = [0, 1].map((i) => totalOf(rolls[i]));
     let outcome = 'done';
     let title = `${totals[0]} 分`;
-    if (mode === 'local') {
+    if (alternate) {
       const result = totals[0] === totals[1] ? 'draw' : totals[0] > totals[1] ? 0 : 1;
-      title = result === 'draw' ? '和局' : `${names[result]}獲勝`;
+      if (mode === 'ai') {
+        outcome = result === 'draw' ? 'draw' : result === 0 ? 'win' : 'loss';
+        title = outcome === 'draw' ? '和局' : outcome === 'win' ? '你獲勝了！' : 'AI 獲勝';
+      } else title = result === 'draw' ? '和局' : `${names[result]}獲勝`;
     } else if (mode === 'online') {
       outcome = winner === 'draw' ? 'draw' : winner === online.seat ? 'win' : 'loss';
       title = outcome === 'draw' ? '和局' : outcome === 'win' ? '你獲勝了！' : '你落敗了';
@@ -359,14 +385,14 @@ export function mount(container, ctx) {
     const strikes = strikesOf(rolls[0]);
     const spares = sparesOf(rolls[0]);
     const saved = recordResult({
-      id: matchId, game: 'bowling', mode, difficulty: level, outcome, durationMs,
+      id: matchId, game: 'bowling', mode, difficulty: mode === 'ai' ? ctx.difficulty : level, outcome, durationMs,
       score: totals[0], strikes, spares, opponent: mode === 'online' ? names[1] : undefined,
     });
     play(outcome === 'loss' ? 'lose' : 'win');
     lastResult = {
       game: 'bowling', title, tone: outcome, saved,
-      rows: mode === 'local'
-        ? [[names[0], `${totals[0]} 分（全倒 ${strikesOf(rolls[0])}、補中 ${sparesOf(rolls[0])}）`], [names[1], `${totals[1]} 分（全倒 ${strikesOf(rolls[1])}、補中 ${sparesOf(rolls[1])}）`], ['球道', LANE_NAMES[level]]]
+      rows: alternate
+        ? [[names[0], `${totals[0]} 分（全倒 ${strikesOf(rolls[0])}、補中 ${sparesOf(rolls[0])}）`], [names[1], `${totals[1]} 分（全倒 ${strikesOf(rolls[1])}、補中 ${sparesOf(rolls[1])}）`], ...(mode === 'ai' ? [['AI 難度', LANE_NAMES[ctx.difficulty] || '普通']] : []), ['球道', LANE_NAMES[level]]]
         : [
           ['總分', `${totals[0]} 分`],
           ...(mode === 'online' ? [['對手', `${totals[1]} 分`]] : []),
@@ -414,7 +440,7 @@ export function mount(container, ctx) {
     } else if (e.code === 'Space' || (e.code === 'Enter' && !e.target.closest?.('button'))) {
       e.preventDefault();
       if (!e.repeat) onThrow();
-    } else if (stage === 'aim' || stage === 'meter') {
+    } else if ((stage === 'aim' || stage === 'meter') && !aiTurn()) {
       if (!onRange && e.code === 'ArrowLeft') nudge(posCtl, -4, -100, 100);
       else if (!onRange && e.code === 'ArrowRight') nudge(posCtl, 4, -100, 100);
       else if (e.code === 'KeyA') nudge(aimCtl, -4, -100, 100);

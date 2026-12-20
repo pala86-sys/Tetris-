@@ -118,12 +118,13 @@ export function modesPage(view, { id }) {
 
   function aiCard() {
     const levelKey = game.aiDifficulties ? 'aiLevel' : 'difficulty';
-    return card('chart', '對戰 AI', id === 'snake' ? '同一盤面搶果實，難度越高 AI 越謹慎' : '難度越高，AI 想得越深',
+    return card('chart', '對戰 AI', id === 'snake' ? '同一盤面搶果實，難度越高 AI 越謹慎' : id === 'bowling' ? '輪流打十格，AI 會挑最好的投球，難度越高越穩' : '難度越高，AI 想得越深',
       id === 'minesweeper' && h('p', { class: 'muted' }, '搶地雷：輪流點格子，比誰先找到過半的地雷。'),
       field('難度', segmented('AI 難度', (game.aiDifficulties || game.difficulties).map((d) => [d, DIFF_NAMES[d]]), opts[levelKey], (v) => { opts[levelKey] = v; })),
       boardOptions('ai'),
       id === 'snake' && bounceField('aiBounce'),
       id === 'go' && h('p', { class: 'muted' }, 'AI 棋力約初學到入門，13 路較弱。'),
+      id === 'bowling' && laneField(),
       start('挑戰 AI', 'ai', () => ({ difficulty: opts[levelKey] })));
   }
 
