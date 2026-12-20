@@ -6,7 +6,7 @@
 - [x] Phase 2 Registry、Router、Storage、Settings、Audio、Theme、生命週期、共用協議
 - [x] Phase 3 房間、邀請、等待室、重連、再戰、伺服器驗證
 - [x] Phase 4 六款遊戲
-- [x] 追加：打磚塊關卡改版（爆炸磚、禮物磚、滑動磚、BOSS 關、每輪規則、簡化前幾關；分支 `arena-2.0`，2.8.0 已提交、尚未部署）
+- [x] 追加：打磚塊關卡改版（爆炸磚、禮物磚、滑動磚、BOSS 關、每輪規則、簡化前幾關；分支 `arena-2.0`，2.8.0，2026-12-21 部署，版本 `6826ced7-7c2a-4fe8-8551-65474ee8af2e`；回滾：`npx wrangler rollback 94ebaf57-7266-4888-a48e-dc76053abb4f`）
 - [x] 追加：第十一款打磚塊（分支 `arena-2.0`，2026-12-20 部署，版本 `94ebaf57-7266-4888-a48e-dc76053abb4f`；回滾到上一版（無打磚塊）：`npx wrangler rollback 46a5177f-9549-46c0-916b-4c24c1ed81a6`）
 - [x] 追加：保齡球 AI 對戰（分支 `arena-2.0`，2026-12-20 部署，版本 `46a5177f-9549-46c0-916b-4c24c1ed81a6`；回滾到上一版：`npx wrangler rollback e7060a6a-b2f0-4b58-8177-91318eca77ca`）
 - [x] 追加：第十款保齡球（分支 `arena-2.0`，2026-12-20 部署，版本 `e7060a6a-b2f0-4b58-8177-91318eca77ca`；回滾到上一版（無保齡球）：`npx wrangler rollback a49e3f64-7d6d-4c58-ad4f-a20399a10e4f`）
