@@ -216,3 +216,35 @@ test('夾娃娃機：對手離開時留下的人獲勝', () => {
   const out = say(room, 1, 'leave');
   assert.equal(out.find((o) => o.msg.type === 'result').msg.winnerSeat, 0);
 });
+
+test('打磚塊：各自打完後比分數，同分比關卡；分數只能增加', () => {
+  const { room } = setup('breakout', { diff: 'hard' });
+  assert.equal(room.data.settings.diff, 'hard');
+  assert.equal(room.data.settings.turnSeconds, undefined);
+  join(room, 'breakout');
+  const begin = start(room).map((o) => o.msg).find((m) => m.type === 'start');
+  assert.ok(Number.isInteger(begin.seed) && begin.startsIn === 3000);
+  const mid = say(room, 0, 'breakout', { kind: 'score', score: 120, level: 1 });
+  assert.deepEqual(mid, [{ to: 1, msg: { type: 'breakout', from: 0, payload: { kind: 'score', score: 120, level: 1, done: false } } }]);
+  // 不合規則：負數、小數、過大、未知類型、分數倒退
+  for (const bad of [{ score: -1, level: 1 }, { score: 1.5, level: 1 }, { score: 9e9, level: 1 }, { score: 5, level: 0 }, { score: 'a', level: 1 }, { score: 5 }]) {
+    assert.equal(errorOf(say(room, 0, 'breakout', { kind: 'score', ...bad })), 'bad-message');
+  }
+  assert.equal(errorOf(say(room, 0, 'breakout', { kind: 'win', score: 5, level: 1 })), 'bad-message');
+  assert.equal(errorOf(say(room, 0, 'breakout', { kind: 'score', score: 100, level: 1 })), 'bad-message');
+  assert.equal(errorOf(say(room, 0, 'breakout', { kind: 'score', score: 130, level: 1 })), undefined);
+  // 一方打完不會結束；之後再傳被忽略
+  const first = say(room, 0, 'breakout', { kind: 'done', score: 800, level: 2 });
+  assert.deepEqual(first.map((o) => o.msg.type), ['breakout']);
+  assert.deepEqual(say(room, 0, 'breakout', { kind: 'done', score: 9000, level: 5 }), []);
+  const end = say(room, 1, 'breakout', { kind: 'done', score: 500, level: 3 });
+  assert.equal(end.find((o) => o.msg.type === 'result').msg.winnerSeat, 0);
+  assert.equal(room.data.status, 'ended');
+  // 再戰：同分比關卡，關卡也相同才是和局
+  say(room, 0, 'offer', { kind: 'rematch' }); say(room, 1, 'offer', { kind: 'rematch' });
+  say(room, 0, 'breakout', { kind: 'done', score: 400, level: 2 });
+  assert.equal(say(room, 1, 'breakout', { kind: 'done', score: 400, level: 3 }).find((o) => o.msg.type === 'result').msg.winnerSeat, 1);
+  say(room, 0, 'offer', { kind: 'rematch' }); say(room, 1, 'offer', { kind: 'rematch' });
+  say(room, 0, 'breakout', { kind: 'done', score: 400, level: 2 });
+  assert.equal(say(room, 1, 'breakout', { kind: 'done', score: 400, level: 2 }).find((o) => o.msg.type === 'result').msg.winnerSeat, 'draw');
+});

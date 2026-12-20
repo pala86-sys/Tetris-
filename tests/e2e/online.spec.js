@@ -226,3 +226,21 @@ test('保齡球：兩人各自投球，對手的計分卡即時更新', async ({
   await expect(host.locator('.bowl-card').first().locator('.bowl-frame').first().locator('.bowl-marks')).toHaveText(/\S/, { timeout: 30_000 });
   expect(errors).toEqual([]);
 });
+
+test('打磚塊：兩人各自闖關，對手的分數即時更新', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const errors = [];
+  const { host, guest } = await match(browser, 'breakout', errors);
+  for (const page of [host, guest]) {
+    await expect(page.locator('.brk-canvas')).toBeVisible();
+    await expect(page.locator('.brk-status')).toContainText('發球', { timeout: 15_000 });
+    await expect(page.locator('.brk-card')).toHaveCount(2);
+  }
+  await host.keyboard.press('Space');
+  await expect(host.locator('.brk-status')).toContainText('剩餘', { timeout: 5000 });
+  // 房主打到磚塊後，房客畫面上的對手分數跟著增加
+  await expect(guest.locator('.brk-card').nth(1).locator('.brk-score')).not.toHaveText('0', { timeout: 30_000 });
+  // 房客沒有發球，3 秒後會自動發球
+  await expect(guest.locator('.brk-status')).toContainText('剩餘', { timeout: 10_000 });
+  expect(errors).toEqual([]);
+});

@@ -369,3 +369,29 @@
   .bowl-lane { width: min(100%, 420px, max(250px, calc((100dvh - 400px) * 0.77))); }
 }
 @media (prefers-reduced-motion: reduce) { .bowl-popup.show { animation-duration: 0.01s; } }
+
+/* ───── 打磚塊 ───── */
+.brk { display: flex; flex-direction: column; align-items: center; gap: var(--s2); width: 100%; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.brk-cards { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--s1); width: min(100%, 420px); }
+.brk-card { display: grid; gap: 2px; padding: var(--s1) var(--s2); background: var(--card); border: 2px solid var(--line); border-radius: var(--radius-s); min-width: 0; }
+.brk-card.active { border-color: var(--accent); }
+.brk-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); font-size: 0.85rem; }
+.brk-head strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brk-score { font-variant-numeric: tabular-nums; font-weight: 700; }
+.brk-sub { color: var(--muted); font-size: 0.75rem; letter-spacing: 0.02em; }
+.brk-field { position: relative; width: min(100%, 380px, max(240px, calc((100dvh - 340px) * 0.75))); aspect-ratio: 360 / 480; }
+.brk-canvas { display: block; width: 100%; height: 100%; border-radius: var(--radius); box-shadow: var(--shadow); touch-action: none; cursor: none; }
+.brk-countdown { position: absolute; inset: 0; display: grid; place-items: center; font-size: 5rem; font-weight: 800; color: #fff; text-shadow: 0 4px 18px rgb(0 0 0 / 0.6); pointer-events: none; }
+.brk-popup { position: absolute; top: 56%; left: 50%; max-width: 92%; padding: var(--s2) var(--s4); background: rgb(30 10 60 / 0.88); border: 2px solid #22d3ee; border-radius: 999px; color: #fff; font-weight: 800; font-size: 1.05rem; white-space: nowrap; opacity: 0; transform: translate(-50%, 10px); pointer-events: none; }
+.brk-popup.good { border-color: #facc15; }
+.brk-popup.bad { border-color: #f87171; }
+.brk-popup.show { animation: claw-pop 1.5s ease-out; }
+.brk-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s1); width: min(100%, 420px); min-height: 1.6rem; }
+.brk-chip { padding: 2px var(--s2); border: 1.5px solid var(--c, var(--accent)); border-radius: 999px; background: color-mix(in srgb, var(--c, var(--accent)) 18%, transparent); font-size: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.brk-status { margin: 0; width: min(100%, 420px); min-height: 1.3em; font-size: 0.82rem; text-align: center; color: var(--muted); }
+.brk-pad { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: var(--s2); width: min(100%, 380px); }
+.brk-hold { min-height: 48px; background: var(--card); border: 2px solid var(--line); border-radius: var(--radius-s); color: var(--text); font-size: 1.3rem; touch-action: none; }
+.brk-hold:active { background: color-mix(in srgb, var(--accent) 25%, var(--card)); border-color: var(--accent); }
+.brk-launch { min-height: 48px; }
+@media (max-height: 700px) { .brk-field { width: min(100%, 380px, max(220px, calc((100dvh - 300px) * 0.75))); } }
+@media (prefers-reduced-motion: reduce) { .brk-popup.show { animation-duration: 0.01s; } }

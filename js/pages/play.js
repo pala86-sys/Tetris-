@@ -21,6 +21,7 @@ export function playPage(view, { id, params }) {
     bounce: params.get('bounce') === '1',
     grip: ['easy', 'normal', 'hard'].includes(params.get('grip')) ? params.get('grip') : 'normal',
     lane: ['easy', 'normal', 'hard'].includes(params.get('lane')) ? params.get('lane') : 'normal',
+    diff: ['easy', 'normal', 'hard'].includes(params.get('diff')) ? params.get('diff') : 'normal',
     rows: Number(params.get('rows')), cols: Number(params.get('cols')), mines: Number(params.get('mines')),
   };
 

@@ -190,6 +190,7 @@ export class Room {
     d.gameNo += 1;
     d.clawDone = null;
     d.bowl = null;
+    d.brk = null;
     d.offer = null;
     d.history = [];
     d.players.forEach((p) => { p.ready = false; });
@@ -409,6 +410,24 @@ export class Room {
         if (!isComplete(d.bowl[0]) || !isComplete(d.bowl[1])) return out;
         const [a, b] = d.bowl.map((r) => scoreCard(r).total);
         return [...out, ...this.finish(a === b ? 'draw' : a > b ? 0 : 1, 'score')];
+      }
+
+      case 'breakout': {
+        if (d.game !== 'breakout' || d.status !== 'playing') return [];
+        const score = int(payload.score, 0, 300000);
+        const level = int(payload.level, 1, 60);
+        if (score === null || level === null || !['score', 'done'].includes(payload.kind)) return reply('bad-message', '無效的成績');
+        // 各自玩完才分勝負：分數高者勝，同分比關卡；分數只會增加
+        d.brk = d.brk || [null, null];
+        const mine = d.brk[seat];
+        if (mine?.done) return [];
+        if (mine && (score < mine.score || level < mine.level)) return reply('bad-message', '無效的成績');
+        d.brk[seat] = { score, level, done: payload.kind === 'done' };
+        const out = [{ to: peer, msg: { type: 'breakout', from: seat, payload: { kind: 'score', score, level, done: payload.kind === 'done' } } }];
+        const [a, b] = d.brk;
+        if (!a?.done || !b?.done) return out;
+        const winner = a.score !== b.score ? (a.score > b.score ? 0 : 1) : a.level !== b.level ? (a.level > b.level ? 0 : 1) : 'draw';
+        return [...out, ...this.finish(winner, 'score')];
       }
 
       case 'leave':

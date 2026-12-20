@@ -18,7 +18,7 @@ export function modesPage(view, { id }) {
   setHeader({ title: game.name, back: '#/', help: id });
   const opts = (memory[id] ??= {
     variant: 'marathon', difficulty: id === 'minesweeper' ? 'easy' : 'normal',
-    rule: 'free', size: 9, aiSize: 9, turnSeconds: 0, allowUndo: true, snake: 'classic', speed: 'normal', aiBounce: false, localBounce: false, grip: 'normal', lane: 'normal', aiLevel: 'normal', mineSize: 12, rows: 12, cols: 12, mines: 20,
+    rule: 'free', size: 9, aiSize: 9, turnSeconds: 0, allowUndo: true, snake: 'classic', speed: 'normal', aiBounce: false, localBounce: false, grip: 'normal', lane: 'normal', diff: 'normal', aiLevel: 'normal', mineSize: 12, rows: 12, cols: 12, mines: 20,
   });
 
   const query = (mode, extra = {}) => {
@@ -28,6 +28,7 @@ export function modesPage(view, { id }) {
     if (id === 'snake' && mode === 'online') params.set('speed', opts.speed);
     if (id === 'claw') params.set('grip', opts.grip);
     if (id === 'bowling') params.set('lane', opts.lane);
+    if (id === 'breakout') params.set('diff', opts.diff);
     if (id === 'minesweeper' && mode !== 'solo') params.set('size', opts.mineSize);
     if (id === 'go') params.set('size', mode === 'ai' ? opts.aiSize : opts.size);
     if (BOARD_GAMES.includes(id)) params.set('turn', opts.turnSeconds);
@@ -69,9 +70,16 @@ export function modesPage(view, { id }) {
 
   const laneField = () => field('球道', segmented('球道', [['easy', '簡單'], ['normal', '普通'], ['hard', '困難']], opts.lane, (v) => { opts.lane = v; }));
 
+  const diffField = () => field('難度', segmented('難度', [['easy', '簡單'], ['normal', '普通'], ['hard', '困難']], opts.diff, (v) => { opts.diff = v; }));
+
   const bounceField = (key) => toggle('對撞不死（蛇頭相撞時雙方停住，轉向後繼續）', opts[key], (v) => { opts[key] = v; });
 
   function soloCard() {
+    if (id === 'breakout') {
+      return card('play', '單人闖關', '一關接一關，挑戰最高分',
+        diffField(),
+        start('開始挑戰', 'solo', () => ({ difficulty: opts.diff })));
+    }
     if (id === 'bowling') {
       return card('play', '單人挑戰', '打滿十格，挑戰最高 300 分',
         laneField(),
@@ -129,12 +137,13 @@ export function modesPage(view, { id }) {
   }
 
   function localCard() {
-    return card('users', '同機雙人', { tetris: '一台裝置、兩人同場對攻', bowling: '同一個球道輪流打，每人一格換下一位', claw: '同一台機器輪流夾，各 5 次比分數', snake: '同一盤面、兩條蛇搶果實', minesweeper: '輪流點格子，搶先找出地雷' }[id] || '面對面輪流下棋',
+    return card('users', '同機雙人', { tetris: '一台裝置、兩人同場對攻', breakout: '各玩一份相同的關卡，掉球就換人', bowling: '同一個球道輪流打，每人一格換下一位', claw: '同一台機器輪流夾，各 5 次比分數', snake: '同一盤面、兩條蛇搶果實', minesweeper: '輪流點格子，搶先找出地雷' }[id] || '面對面輪流下棋',
       id === 'snake' && h('p', { class: 'muted' }, '玩家 1：方向鍵｜玩家 2：W A S D；手機各用一組方向鈕。'),
       id === 'tetris' && h('p', { class: 'muted' }, '玩家 1：方向鍵・Z/X・空白・C｜玩家 2：A D W S・Q・F・E'),
       boardOptions(),
       id === 'claw' && gripField(),
       id === 'bowling' && laneField(),
+      id === 'breakout' && diffField(),
       id === 'snake' && bounceField('localBounce'),
       start('開始對戰', 'local'));
   }
@@ -153,6 +162,8 @@ export function modesPage(view, { id }) {
       id === 'claw' && h('p', { class: 'muted' }, '兩人拿到相同的娃娃佈置，各自夾 5 次，比分數。'),
       id === 'bowling' && laneField(),
       id === 'bowling' && h('p', { class: 'muted' }, '各自在自己的球道打完十格，比總分。'),
+      id === 'breakout' && diffField(),
+      id === 'breakout' && h('p', { class: 'muted' }, '兩人拿到相同的關卡，各自闖關；命用完或 4 分鐘到就結束，比分數。'),
       id === 'snake' && speedField(),
       button('建立房間', {
         variant: 'primary', iconName: 'users',

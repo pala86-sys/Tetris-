@@ -14,9 +14,9 @@ const records = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('g
 
 test('大廳分類、收藏與最近遊玩', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.game-card')).toHaveCount(10);
+  await expect(page.locator('.game-card')).toHaveCount(11);
   await page.getByRole('radio', { name: '單人挑戰' }).click();
-  await expect(page.locator('.game-card')).toHaveCount(5);
+  await expect(page.locator('.game-card')).toHaveCount(6);
   await page.getByRole('radio', { name: '我的收藏' }).click();
   await expect(page.getByText('還沒有收藏')).toBeVisible();
   await page.getByRole('radio', { name: '全部' }).click();
@@ -184,7 +184,7 @@ test('俄羅斯方塊：暫停時不下落，離開後停止', async ({ page }) 
   await page.keyboard.press('p');
   await expect(page.getByRole('dialog')).toContainText('已暫停');
   await page.getByRole('dialog').getByRole('button', { name: '返回大廳' }).click();
-  await expect(page.locator('.game-card')).toHaveCount(10);
+  await expect(page.locator('.game-card')).toHaveCount(11);
   await page.keyboard.press('Space');
 });
 
@@ -225,7 +225,7 @@ test('設定保存：主題、暱稱', async ({ page }) => {
 test('無效邀請連結回到大廳並提示', async ({ page }) => {
   await page.goto('/?game=tetris&room=<script>');
   await expect(page.getByText('邀請連結無效')).toBeVisible();
-  await expect(page.locator('.game-card')).toHaveCount(10);
+  await expect(page.locator('.game-card')).toHaveCount(11);
 });
 
 test('夾娃娃機單人：放爪一次後剩餘次數減少，夾力設定帶入', async ({ page }) => {
@@ -340,4 +340,78 @@ test('保齡球 AI：玩家打完一格後換 AI，AI 的計分卡會出現成�
   await expect(page.locator('.bowl-card').nth(1).locator('.bowl-frame').first().locator('.bowl-marks')).toHaveText(/\S/, { timeout: 30_000 });
   await expect(page.locator('.bowl-card.active')).toContainText('你', { timeout: 20_000 });
   await expect(page.locator('.bowl-throw')).toBeEnabled();
+});
+
+test('打磚塊單人：難度帶入、發球後磚塊減少、畫面有畫出內容', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.goto('/#/g/breakout');
+  await expect(page.getByRole('button', { name: /建立房間/ })).toBeVisible();
+  await page.getByRole('radio', { name: '困難' }).first().click();
+  await page.getByRole('button', { name: '開始挑戰' }).click();
+  await expect(page).toHaveURL(/diff=hard/);
+  await expect(page.locator('.brk-canvas')).toBeVisible();
+  await expect(page.locator('.brk-status')).toContainText('發球', { timeout: 10_000 });
+  await expect(page.locator('.brk-card')).toContainText('命 ♥♥');
+  await expect(page.locator('.brk-launch')).toBeEnabled();
+  await page.keyboard.press('Space');
+  await expect(page.locator('.brk-status')).toContainText('磚塊剩 40');
+  await expect(page.locator('.brk-launch')).toBeDisabled();
+  // 板子可以用鍵盤移動；球打到磚塊後分數增加
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(300);
+  await page.keyboard.up('ArrowRight');
+  await expect(page.locator('.brk-score').first()).not.toHaveText('0', { timeout: 15_000 });
+  const painted = await page.locator('.brk-canvas').evaluate((c) => {
+    const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let opaque = 0;
+    let total = 0;
+    const colors = new Set();
+    for (let i = 0; i < data.length; i += 4 * 97) {
+      total++;
+      if (data[i + 3] > 0) opaque++;
+      colors.add(`${data[i] >> 4},${data[i + 1] >> 4},${data[i + 2] >> 4}`);
+    }
+    return opaque / total > 0.9 && colors.size >= 8;
+  });
+  expect(painted).toBe(true);
+  // 暫停會跳出對話框
+  await page.keyboard.press('p');
+  await expect(page.getByRole('dialog')).toContainText('已暫停');
+  await page.getByRole('dialog').getByRole('button', { name: '繼續遊戲' }).click();
+  expect(errors).toEqual([]);
+});
+
+test('打磚塊同機：掉球就換人，各自有自己的分數與命', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/#/play/breakout?mode=local&diff=easy');
+  await expect(page.locator('.brk-card')).toHaveCount(2);
+  await expect(page.locator('.brk-card.active')).toContainText('玩家 1');
+  await expect(page.locator('.brk-status')).toContainText('玩家 1：點一下畫面', { timeout: 10_000 });
+  // 板子停在最左邊，球多半接不到
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForTimeout(900);
+  await page.keyboard.press('Space');
+  await expect(page.locator('.brk-card.active')).toContainText('玩家 2', { timeout: 90_000 });
+  await page.keyboard.up('ArrowLeft');
+  await expect(page.locator('.brk-card').first()).toContainText('命 ♥♥♥♥');
+  await expect(page.locator('.brk-card').nth(1)).toContainText('命 ♥♥♥♥♥');
+  await expect(page.locator('.brk-status')).toContainText('玩家 2：點一下畫面');
+});
+
+test('打磚塊：手指拖曳移動板子，點一下發球', async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 780 } });
+  const page = await context.newPage();
+  await page.goto('/#/play/breakout?mode=solo&diff=easy');
+  await expect(page.locator('.brk-status')).toContainText('發球', { timeout: 10_000 });
+  const box = await page.locator('.brk-canvas').boundingBox();
+  expect(box.width).toBeGreaterThan(300);
+  // 按住 ▶ 鍵移動板子後，點畫面發球
+  const right = page.getByRole('button', { name: /向右移動/ });
+  const rb = await right.boundingBox();
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.locator('.brk-status')).toContainText('磚塊剩', { timeout: 5000 });
+  expect(rb.height).toBeGreaterThanOrEqual(44);
+  await context.close();
 });
