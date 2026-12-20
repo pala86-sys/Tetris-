@@ -356,7 +356,7 @@ test('打磚塊單人：難度帶入、發球後磚塊減少、畫面有畫出�
   await expect(page.locator('.brk-card')).toContainText('命 ♥♥');
   await expect(page.locator('.brk-launch')).toBeEnabled();
   await page.keyboard.press('Space');
-  await expect(page.locator('.brk-status')).toContainText('磚塊剩 40');
+  await expect(page.locator('.brk-status')).toContainText('磚塊剩 30');
   await expect(page.locator('.brk-launch')).toBeDisabled();
   // 板子可以用鍵盤移動；球打到磚塊後分數增加
   await page.keyboard.down('ArrowRight');

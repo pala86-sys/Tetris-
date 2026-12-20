@@ -43,17 +43,40 @@ const LASER_GAP = 0.32;
 const ITEM_FALL = 130;
 const STEP = 1 / 240;
 
-/** 數字 1~6 是一般磚（顏色），h 是兩下才破的硬磚，# 是打不壞的鋼磚 */
+/**
+ * 磚塊字元：數字 1~6 是一般磚（顏色）、h 兩下才破的硬磚、# 打不壞的鋼磚、
+ * x 爆炸磚（打破時連帶炸掉周圍一圈）、i 禮物磚（打破必掉道具）、
+ * c 核心磚（要打四下，打破必掉道具）、m 滑動磚（左右來回移動，左右兩格要留空）
+ */
 export const LEVELS = [
-  ['..........', '1111111111', '2222222222', '3333333333', '4444444444'],
+  ['..........', '1111111111', '2222222222', '3333333333'],
   ['....66....', '...5555...', '..444444..', '.33333333.', '2222222222'],
-  ['1.2.3.4.5.', '.1.2.3.4.5', '6.5.4.3.2.', '.6.5.4.3.2', '1.2.3.4.5.'],
-  ['hhhhhhhhhh', '1111111111', '2222222222', '..........', '3333333333', '4444444444'],
+  ['1.2.3.4.5.', '.1.2.3.4.5', '6.5.i.3.2.', '.6.5.4.3.2', '1.2.3.4.5.'],
+  ['.h.h.h.h.h', '1111111111', '2222222222', '3333333333'],
+  ['1111111111', '22x2222x22', '3333333333', '4444444444'],
+  ['.m.m.m.m..', '..........', '1111111111', '2222222222', '3333333333'],
   ['#........#', '6#.5555.#6', '66#4444#66', '333#22#333', '3333hh3333'],
   ['..11..11..', '..11..11..', '..........', 'h........h', '.h......h.', '..hhhhhh..'],
   ['1111111111', '##.####.##', '2222222222', 'hh.hhhh.hh', '3333333333'],
   ['hhhhhhhhhh', 'h55555555h', 'h4hhhhhh4h', 'h4h3333h4h', 'h4hh22hh4h', 'h.hhhhhh.h'],
 ];
+export const LEVEL_NAMES = ['暖身', '金字塔', '棋盤與禮物', '硬磚初登場', '爆破訓練', '滑動靶', '鋼柱陣', '雙眼', '鋼牆縫隙', '硬磚圈'];
+
+/** 每 5 關是 BOSS 關：打破後額外加分、加一條命 */
+export const BOSS_EVERY = 5;
+export const BOSSES = [
+  { name: '守門核心', rows: ['x........x', 'hhhhhhhhhh', 'h.x.cc.x.h', 'hhhhhhhhhh', 'x...cc...x'] },
+  { name: '雙子要塞', rows: ['i........i', 'hxhhhhhhxh', 'hhccxxcchh', 'hxhhhhhhxh'] },
+  { name: '終極核心', rows: ['.m.m.m.m..', '..........', 'hhhxccxhhh', 'hhhhhhhhhh', 'i.x....x.i'] },
+];
+const BOSS_BONUS = 500;
+const CLEAR_BONUS = 100;
+const BRICK_POINTS = { normal: 10, hard: 25, bomb: 15, gift: 15, core: 60 };
+const BRICK_HP = { hard: 2, core: 4 };
+const MOVE_PERIOD = 4.2;
+const MOVE_AMP = BRICK_W * 0.9;
+const SPECIALS = { h: 'hard', '#': 'steel', x: 'bomb', i: 'gift', c: 'core', m: 'moving' };
+const SPECIAL_COLORS = { hard: '#cbd5e1', steel: '#64748b', bomb: '#f97316', gift: '#facc15', core: '#ef4444', moving: '#14b8a6' };
 
 export function hash32(a, b = 0, c = 0) {
   let h = (a ^ Math.imul((b + 0x9e3779b1) | 0, 0x85ebca6b) ^ Math.imul((c + 0x7f4a7c15) | 0, 0xc2b2ae35)) >>> 0;
@@ -62,17 +85,51 @@ export function hash32(a, b = 0, c = 0) {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
-/** 第 level 關的磚塊樣式；超過第 8 關後循環，並讓偶數列的磚變成硬磚 */
+export const isBoss = (level) => level % BOSS_EVERY === 0;
+
+/** 第 level 關的樣式、名稱與第幾輪（lap 0 是第一輪） */
+export function levelInfo(level) {
+  if (isBoss(level)) {
+    const i = level / BOSS_EVERY - 1;
+    const boss = BOSSES[i % BOSSES.length];
+    return { rows: boss.rows, name: boss.name, boss: true, lap: Math.floor(i / BOSSES.length) };
+  }
+  const i = level - Math.floor(level / BOSS_EVERY) - 1; // 不含 BOSS 關的第幾關（從 0 起算）
+  return { rows: LEVELS[i % LEVELS.length], name: LEVEL_NAMES[i % LEVELS.length], boss: false, lap: Math.floor(i / LEVELS.length) };
+}
+
+/**
+ * 第二輪起每一輪換一種規則：奇數輪偶數列變硬磚、偶數輪奇數列變硬磚，
+ * 第三輪起每一列另外有一塊變成爆炸磚（位置由關卡與列決定）
+ */
+function applyLap(rows, lap, level) {
+  if (lap <= 0) return rows;
+  return rows.map((row, r) => {
+    let s = row;
+    const hardRow = lap % 2 === 1 ? r % 2 === 0 : r % 2 === 1;
+    if (hardRow) s = s.replace(/[1-6]/g, 'h');
+    if (lap >= 2) {
+      const c = (r * 3 + level) % COLS;
+      if (/[1-6h]/.test(s[c])) s = s.slice(0, c) + 'x' + s.slice(c + 1);
+    }
+    return s;
+  });
+}
+
 export function levelRows(level) {
-  const rows = LEVELS[(level - 1) % LEVELS.length];
-  const lap = Math.floor((level - 1) / LEVELS.length);
-  return rows.map((row, r) => (lap > 0 && r % 2 === 0 ? row.replace(/[1-6]/g, 'h') : row));
+  const info = levelInfo(level);
+  return applyLap(info.rows, info.lap, level);
+}
+
+export function levelName(level) {
+  const info = levelInfo(level);
+  return (info.boss ? 'BOSS・' : '') + info.name + (info.lap > 0 ? `（第 ${info.lap + 1} 輪）` : '');
 }
 
 /** 這一關決定掉哪種道具（或不掉） */
-export function dropOf(seed, level, index) {
+export function dropOf(seed, level, index, guaranteed = false) {
   const h = hash32(seed, level, index);
-  if (h % 100 >= DROP_RATE) return null;
+  if (!guaranteed && h % 100 >= DROP_RATE) return null;
   let roll = (h >>> 8) % 100;
   for (const type of ITEM_ORDER) {
     roll -= ITEMS[type].weight;
@@ -106,7 +163,6 @@ export function createGame({ seed = 1, diff = 'normal', level = 1, lives, score 
     items: [],
     bullets: [],
     bricks: [],
-    grid: [],
     fx: { wide: 0, fire: 0, laser: 0, slow: 0 },
     laserCd: 0,
     phase: 'ready', // ready 球在板子上、play 進行中、clear 過關、over 結束
@@ -120,20 +176,17 @@ export function createGame({ seed = 1, diff = 'normal', level = 1, lives, score 
 
 function buildLevel(game) {
   game.bricks = [];
-  game.grid = new Array(COLS * 12).fill(null);
   game.bricksLeft = 0;
   levelRows(game.level).forEach((row, r) => {
     [...row].forEach((ch, c) => {
       if (ch === '.') return;
-      const type = ch === 'h' ? 'hard' : ch === '#' ? 'steel' : 'normal';
+      const type = SPECIALS[ch] || 'normal';
+      const hp = BRICK_HP[type] || 1;
       const brick = {
-        index: r * COLS + c, c, r, x: c * BRICK_W, y: TOP + r * BRICK_H, type,
-        hp: type === 'hard' ? 2 : 1, maxHp: type === 'hard' ? 2 : 1,
-        color: type === 'normal' ? COLORS[ch] : type === 'hard' ? '#cbd5e1' : '#64748b',
-        alive: true,
+        index: r * COLS + c, c, r, x: c * BRICK_W, baseX: c * BRICK_W, y: TOP + r * BRICK_H, type,
+        hp, maxHp: hp, color: SPECIAL_COLORS[type] || COLORS[ch], alive: true,
       };
       game.bricks.push(brick);
-      game.grid[r * COLS + c] = brick;
       if (type !== 'steel') game.bricksLeft++;
     });
   });
@@ -195,6 +248,9 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 function step(game, dt) {
   if (game.phase === 'clear' || game.phase === 'over') return;
   game.time += dt;
+  for (const b of game.bricks) {
+    if (b.type === 'moving' && b.alive) b.x = clamp(b.baseX + MOVE_AMP * Math.sin((Math.PI * 2 * game.time) / MOVE_PERIOD + (b.r % 2) * Math.PI), 0, W - BRICK_W);
+  }
   const p = game.paddle;
   const fx = game.fx;
 
@@ -269,11 +325,14 @@ function step(game, dt) {
   game.items = game.items.filter((i) => !i.dead);
 
   if (game.bricksLeft <= 0) {
+    const boss = isBoss(game.level);
+    const bonus = boss ? BOSS_BONUS : CLEAR_BONUS;
     game.phase = 'clear';
-    game.score += 100;
+    game.score += bonus;
+    if (boss) game.lives = Math.min(MAX_LIVES, game.lives + 1);
     game.items = [];
     game.bullets = [];
-    game.events.push({ type: 'clear', level: game.level, bonus: 100 });
+    game.events.push({ type: 'clear', level: game.level, bonus, boss });
     return;
   }
   if (!game.balls.length) loseLife(game);
@@ -309,29 +368,23 @@ function loseLife(game) {
 }
 
 function brickAt(game, x, y) {
-  const c = Math.floor(x / BRICK_W);
-  const r = Math.floor((y - TOP) / BRICK_H);
-  if (c < 0 || c >= COLS || r < 0 || r >= 12) return null;
-  const b = game.grid[r * COLS + c];
-  return b?.alive ? b : null;
+  for (const b of game.bricks) {
+    if (b.alive && x >= b.x && x < b.x + BRICK_W && y >= b.y && y < b.y + BRICK_H) return b;
+  }
+  return null;
 }
 
 function collideBricks(game, ball) {
-  const c0 = Math.floor(ball.x / BRICK_W);
-  const r0 = Math.floor((ball.y - TOP) / BRICK_H);
   const hits = [];
-  for (let r = r0 - 1; r <= r0 + 1; r++) {
-    for (let c = c0 - 1; c <= c0 + 1; c++) {
-      if (c < 0 || c >= COLS || r < 0 || r >= 12) continue;
-      const b = game.grid[r * COLS + c];
-      if (!b?.alive) continue;
-      const cx = clamp(ball.x, b.x, b.x + BRICK_W);
-      const cy = clamp(ball.y, b.y, b.y + BRICK_H);
-      const dx = ball.x - cx;
-      const dy = ball.y - cy;
-      const d2 = dx * dx + dy * dy;
-      if (d2 <= BALL_R * BALL_R) hits.push({ b, d2, dx, dy, cx, cy });
-    }
+  for (const b of game.bricks) {
+    if (!b.alive) continue;
+    if (Math.abs(ball.x - b.x - BRICK_W / 2) > BRICK_W / 2 + BALL_R || Math.abs(ball.y - b.y - BRICK_H / 2) > BRICK_H / 2 + BALL_R) continue;
+    const cx = clamp(ball.x, b.x, b.x + BRICK_W);
+    const cy = clamp(ball.y, b.y, b.y + BRICK_H);
+    const dx = ball.x - cx;
+    const dy = ball.y - cy;
+    const d2 = dx * dx + dy * dy;
+    if (d2 <= BALL_R * BALL_R) hits.push({ b, d2, dx, dy, cx, cy });
   }
   if (!hits.length) return;
   hits.sort((a, b) => a.d2 - b.d2);
@@ -387,16 +440,25 @@ function hitBrick(game, brick, damage, byFire) {
     return;
   }
   brick.alive = false;
-  game.grid[brick.r * COLS + brick.c] = null;
   game.bricksLeft -= 1;
   game.broken += 1;
-  const points = (brick.type === 'hard' ? 25 : 10) + bonus;
+  const points = (BRICK_POINTS[brick.type] || BRICK_POINTS.normal) + bonus;
   game.score += points;
-  const type = dropOf(game.seed, game.level, brick.index);
+  const type = dropOf(game.seed, game.level, brick.index, brick.type === 'gift' || brick.type === 'core');
   if (type) game.items.push({ type, x: brick.x + BRICK_W / 2, y: brick.y + BRICK_H / 2 });
   game.events.push({
     type: 'brick', x: brick.x + BRICK_W / 2, y: brick.y + BRICK_H / 2, color: brick.color, points, fire: byFire, drop: type,
   });
+  if (brick.type === 'bomb') blast(game, brick);
+}
+
+/** 爆炸磚：炸掉周圍一圈（連續的爆炸磚會連鎖），硬磚一次炸毀，核心磚只受 2 點傷害，鋼磚不受影響 */
+function blast(game, bomb) {
+  game.events.push({ type: 'boom', x: bomb.x + BRICK_W / 2, y: bomb.y + BRICK_H / 2 });
+  for (const b of game.bricks) {
+    if (!b.alive || b.type === 'steel') continue;
+    if (Math.abs(b.c - bomb.c) <= 1 && Math.abs(b.r - bomb.r) <= 1) hitBrick(game, b, 2, false);
+  }
 }
 
 function applyItem(game, type) {

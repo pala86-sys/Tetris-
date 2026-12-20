@@ -71,7 +71,8 @@ function drawBrick(g, b) {
     return;
   }
   const hard = b.type === 'hard';
-  const base = hard ? (b.hp > 1 ? '#cbd5e1' : '#94a3b8') : b.color;
+  const core = b.type === 'core';
+  const base = hard ? (b.hp > 1 ? '#cbd5e1' : '#94a3b8') : core ? (b.hp > 2 ? '#ef4444' : '#b91c1c') : b.color;
   const grad = g.createLinearGradient(0, y, 0, y + h);
   grad.addColorStop(0, '#ffffff');
   grad.addColorStop(0.18, base);
@@ -84,6 +85,41 @@ function drawBrick(g, b) {
   g.stroke();
   g.fillStyle = 'rgb(255 255 255 / 0.35)';
   g.fillRect(x + 3, y + 2, w - 6, 2);
+  if (b.type === 'bomb') {
+    // 爆炸磚：黑色炸彈圖案
+    g.fillStyle = '#1c1917';
+    g.beginPath();
+    g.arc(x + w / 2, y + h / 2 + 0.5, 3.6, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = '#fef08a';
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.moveTo(x + w / 2 + 2, y + h / 2 - 2.5);
+    g.lineTo(x + w / 2 + 4, y + h / 2 - 4.5);
+    g.stroke();
+  } else if (b.type === 'gift') {
+    // 禮物磚：星星
+    g.fillStyle = '#b45309';
+    g.font = '700 11px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('★', x + w / 2, y + h / 2 + 0.5);
+  } else if (b.type === 'moving') {
+    // 滑動磚：左右箭頭
+    g.fillStyle = 'rgb(255 255 255 / 0.75)';
+    g.font = '700 9px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('◀ ▶', x + w / 2, y + h / 2 + 0.5);
+  } else if (core) {
+    // 核心磚：用亮點表示剩餘耐久
+    g.fillStyle = '#fee2e2';
+    for (let i = 0; i < b.hp; i++) {
+      g.beginPath();
+      g.arc(x + w / 2 + (i - (b.hp - 1) / 2) * 6, y + h / 2 + 0.5, 1.8, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
   if (hard && b.hp < b.maxHp) {
     // 受過一次攻擊：畫出裂痕
     g.strokeStyle = '#1e293b';

@@ -7,7 +7,7 @@ import { recordResult } from '../../core/results.js';
 import { showResult, closeResult } from '../../components/result.js';
 import { formatDuration } from '../../core/stats.js';
 import {
-  W, H, DIFFS, DIFF_NAMES, ITEMS, createGame, launch, update, drain, nextLevel, setTarget,
+  W, H, DIFFS, DIFF_NAMES, ITEMS, createGame, launch, update, drain, nextLevel, setTarget, levelName, isBoss,
 } from './engine.js';
 import { drawScene } from './art.js';
 
@@ -205,6 +205,11 @@ export function mount(container, ctx) {
       sfx('place', 45);
       burst(e.x, e.y, e.color, e.fire ? 12 : 8, e.fire ? 220 : 150);
       if (e.drop) sfx('flip', 200);
+    } else if (e.type === 'boom') {
+      sfx('boom', 80);
+      burst(e.x, e.y, '#fb923c', 16, 260);
+      fx.shake = Math.max(fx.shake, 0.3);
+      vibrate(20);
     } else if (e.type === 'dent') {
       sfx('lock', 60);
       burst(e.x, e.y, '#e2e8f0', 4, 100);
@@ -228,10 +233,10 @@ export function mount(container, ctx) {
       persist();
     } else if (e.type === 'clear') {
       sfx('tetris', 0);
-      popup(`第 ${e.level} 關完成！ +${e.bonus}`, 'good');
+      popup(e.boss ? `BOSS 擊破！+${e.bonus}、加一條命` : `第 ${e.level} 關完成！ +${e.bonus}`, 'good');
       vibrate([30, 40, 60]);
       stage = 'clearing';
-      clearTimer = 1.7;
+      clearTimer = e.boss ? 2.8 : 1.7;
       fx.trails.clear();
     } else if (e.type === 'over') onOver();
   }
@@ -305,7 +310,7 @@ export function mount(container, ctx) {
       const g = cur();
       if (countdown <= 0) {
         stage = 'play';
-        popup(`第 ${g.level} 關`);
+        popup(`第 ${g.level} 關・${levelName(g.level)}`, isBoss(g.level) ? 'bad' : '');
         refresh(true);
       }
       return;
@@ -317,7 +322,7 @@ export function mount(container, ctx) {
         nextLevel(g);
         readyClock = 0;
         stage = 'play';
-        popup(`第 ${g.level} 關`);
+        popup(`第 ${g.level} 關・${levelName(g.level)}`, isBoss(g.level) ? 'bad' : '');
         persist();
       }
       return;
